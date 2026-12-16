@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "kind": "photon.indexed_sweep",
+  "wavelength_nm": [
+    450.0,
+    500.0,
+    550.0,
+    600.0,
+    650.0
+  ],
+  "angle_deg": [
+    0.0,
+    45.0
+  ],
+  "polarization": "both",
+  "n_incident": 1.0,
+  "n_substrate": 1.5,
+  "layers": [
+    {
+      "thickness_nm": 100.0,
+      "index_table": {
+        "wavelengths_nm": [
+          450.0,
+          550.0,
+          650.0
+        ],
+        "indices": [
+          1.5,
+          1.46,
+          1.44
+        ],
+        "uncertainties": null,
+        "provenance": {
+          "basis": "synthetic",
+          "source_ids": [
+            "synthetic:index-table-sweep-example"
+          ],
+          "conditions": {
+            "definition": "locally defined linear index table for this synthetic example; not measured data"
+          },
+          "notes": "Synthetic simulation input; not a published material reference."
+        }
+      }
+    }
+  ]
+}

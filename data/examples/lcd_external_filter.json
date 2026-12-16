@@ -1,0 +1,211 @@
+{
+  "schema_version": "1.0",
+  "kind": "photon.optical_stack",
+  "units": {
+    "wavelength": "nm",
+    "transmittance": "1",
+    "reflectance": "1",
+    "absorptance": "1",
+    "thickness": "explicit per layer"
+  },
+  "stack": {
+    "name": "Illustrative LCD stack with external filter",
+    "description": "The reference stack with one additional passive scalar filter appended.",
+    "assumptions": [
+      "All coefficients are synthetic demonstration assumptions.",
+      "The model omits coherent interference, multiple reflections, polarization transformations, light recycling, and spatial scattering."
+    ],
+    "layers": [
+      {
+        "id": "lcd-led-coupling",
+        "name": "LED coupling",
+        "kind": "led_coupling",
+        "transmittance": 0.8,
+        "provenance": {
+          "basis": "synthetic",
+          "source_ids": [
+            "photon-preset-lcd-reference-v1"
+          ],
+          "conditions": {
+            "purpose": "illustrative scalar benchmark"
+          },
+          "notes": "Illustrative scalar coefficient for a synthetic benchmark; not a measured industry value."
+        },
+        "assumptions": [
+          "Synthetic scalar demonstration value."
+        ]
+      },
+      {
+        "id": "lcd-light-guide",
+        "name": "Light guide plate",
+        "kind": "light_guide",
+        "transmittance": 0.9,
+        "provenance": {
+          "basis": "synthetic",
+          "source_ids": [
+            "photon-preset-lcd-reference-v1"
+          ],
+          "conditions": {
+            "purpose": "illustrative scalar benchmark"
+          },
+          "notes": "Illustrative scalar coefficient for a synthetic benchmark; not a measured industry value."
+        },
+        "assumptions": [
+          "Synthetic scalar demonstration value."
+        ]
+      },
+      {
+        "id": "lcd-diffuser",
+        "name": "Diffuser",
+        "kind": "diffuser",
+        "transmittance": 0.95,
+        "provenance": {
+          "basis": "synthetic",
+          "source_ids": [
+            "photon-preset-lcd-reference-v1"
+          ],
+          "conditions": {
+            "purpose": "illustrative scalar benchmark"
+          },
+          "notes": "Illustrative scalar coefficient for a synthetic benchmark; not a measured industry value."
+        },
+        "assumptions": [
+          "Synthetic scalar demonstration value."
+        ]
+      },
+      {
+        "id": "lcd-brightness-enhancement",
+        "name": "Brightness enhancement film",
+        "kind": "brightness_enhancement",
+        "transmittance": 0.9,
+        "provenance": {
+          "basis": "synthetic",
+          "source_ids": [
+            "photon-preset-lcd-reference-v1"
+          ],
+          "conditions": {
+            "purpose": "illustrative scalar benchmark"
+          },
+          "notes": "Illustrative scalar coefficient for a synthetic benchmark; not a measured industry value."
+        },
+        "assumptions": [
+          "Synthetic scalar demonstration value."
+        ]
+      },
+      {
+        "id": "lcd-rear-polarizer",
+        "name": "Rear polarizer",
+        "kind": "polarizer",
+        "transmittance": 0.42,
+        "provenance": {
+          "basis": "synthetic",
+          "source_ids": [
+            "photon-preset-lcd-reference-v1"
+          ],
+          "conditions": {
+            "purpose": "illustrative scalar benchmark"
+          },
+          "notes": "Illustrative scalar coefficient for a synthetic benchmark; not a measured industry value."
+        },
+        "assumptions": [
+          "Synthetic scalar demonstration value."
+        ]
+      },
+      {
+        "id": "lcd-liquid-crystal",
+        "name": "Liquid crystal cell",
+        "kind": "liquid_crystal",
+        "transmittance": 0.9,
+        "provenance": {
+          "basis": "synthetic",
+          "source_ids": [
+            "photon-preset-lcd-reference-v1"
+          ],
+          "conditions": {
+            "purpose": "illustrative scalar benchmark"
+          },
+          "notes": "Illustrative scalar coefficient for a synthetic benchmark; not a measured industry value."
+        },
+        "assumptions": [
+          "Synthetic scalar demonstration value."
+        ]
+      },
+      {
+        "id": "lcd-color-filter",
+        "name": "Color filter",
+        "kind": "color_filter",
+        "transmittance": 0.33,
+        "provenance": {
+          "basis": "synthetic",
+          "source_ids": [
+            "photon-preset-lcd-reference-v1"
+          ],
+          "conditions": {
+            "purpose": "illustrative scalar benchmark"
+          },
+          "notes": "Illustrative scalar coefficient for a synthetic benchmark; not a measured industry value."
+        },
+        "assumptions": [
+          "Synthetic scalar demonstration value."
+        ]
+      },
+      {
+        "id": "lcd-front-polarizer",
+        "name": "Front polarizer",
+        "kind": "polarizer",
+        "transmittance": 0.95,
+        "provenance": {
+          "basis": "synthetic",
+          "source_ids": [
+            "photon-preset-lcd-reference-v1"
+          ],
+          "conditions": {
+            "purpose": "illustrative scalar benchmark"
+          },
+          "notes": "Illustrative scalar coefficient for a synthetic benchmark; not a measured industry value."
+        },
+        "assumptions": [
+          "Synthetic scalar demonstration value."
+        ]
+      },
+      {
+        "id": "lcd-cover-glass",
+        "name": "Cover glass and AR layer",
+        "kind": "cover_glass",
+        "transmittance": 0.98,
+        "provenance": {
+          "basis": "synthetic",
+          "source_ids": [
+            "photon-preset-lcd-reference-v1"
+          ],
+          "conditions": {
+            "purpose": "illustrative scalar benchmark"
+          },
+          "notes": "Illustrative scalar coefficient for a synthetic benchmark; not a measured industry value."
+        },
+        "assumptions": [
+          "Synthetic scalar demonstration value."
+        ]
+      },
+      {
+        "id": "external-filter",
+        "name": "External optical filter",
+        "kind": "external_filter",
+        "transmittance": 0.8,
+        "provenance": {
+          "basis": "synthetic",
+          "source_ids": [
+            "photon-preset-external-filter-v1"
+          ],
+          "conditions": {
+            "purpose": "illustrative external-filter comparison"
+          },
+          "notes": "Illustrative specified transmittance 0.8; not a measured filter and not a complete physical model of an external filter."
+        },
+        "assumptions": [
+          "Synthetic passive attenuating filter assumption."
+        ]
+      }
+    ]
+  }
+}

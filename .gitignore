@@ -1,0 +1,27 @@
+# Python and build artifacts
+__pycache__/
+*.py[cod]
+*.pyd
+*.so
+*.egg-info/
+build/
+dist/
+*.whl
+
+# Environments and caches
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.test-tmp/
+pytest-cache-files-*/
+.coverage
+.coverage.*
+htmlcov/
+
+# Editors and local files
+.idea/
+.vscode/
+*.tmp
+*.log

@@ -1,0 +1,116 @@
+# Validation Guide
+
+## 1. What is tested
+
+The test suite is organized into three levels:
+
+- **Unit tests** check validation, layer/stack behavior, scalar arithmetic,
+  spectral grids and interpolation, the energy relationship, the narrow
+  coherent thin-film models including oblique s/p propagation, material
+  provenance, and JSON parsing.
+- **Integration tests** run the CLI, the JSON file boundary, and the
+  anti-reflection and angular-reflectance demos end to end, including the
+  bounded `sweep` command through actual module subprocesses.
+- **Regression tests** pin the illustrative LCD totals, external-filter
+  comparison, equal-luminance ratio, and example-file consistency.
+
+The validation report with executed commands and results is
+[`../dev/VALIDATION_REPORT.md`](../dev/VALIDATION_REPORT.md).
+
+## 2. Required invariants
+
+The suite covers:
+
+- perfect transmission and zero transmission;
+- an empty stack as the identity;
+- single- and multiple-layer products;
+- cumulative products at each stage;
+- invalid optical coefficients and wrong input types;
+- conservation violations and the absence of silent normalization;
+- missing reflectance/absorptance remaining unknown;
+- duplicate layer identifiers, replacing layers, and preserving order;
+- the LCD benchmark and external-filter values;
+- equal-luminance power ratios and zero-transmittance rejection;
+- spectral grid validation, interpolation, no default extrapolation, and
+  overlapping products;
+- JSON round trips, unknown fields, invalid schema versions, invalid units,
+  duplicate JSON keys, and non-finite JSON numbers;
+- material value-basis consistency and unknown properties;
+- CLI commands, JSON output, and invalid-input exit codes;
+- thin-film empty and zero-thickness limits, bare-interface Fresnel values,
+  quarter-wave design, half-wave behavior, off-design recursion comparison,
+  incident-to-substrate layer ordering, duplicate-layer preservation, unordered
+  set/frozenset rejection, malformed inputs, one-shot generators, and
+  warnings-as-errors overflow cases;
+- oblique s/p zero-degree equivalence, Brewster suppression, single-interface
+  Fresnel comparison, independent two-layer and duplicate-layer recursion,
+  critical/near-critical and buried-film rejection, invalid angles and
+  polarization, and overflow with warnings as errors;
+- anti-reflection demo import without side effects, demo execution in an empty
+  scratch directory, explicit CSV output verified against the API, and
+  refusal to overwrite an existing output path;
+- angular demo import without side effects, no default file output, and table
+  agreement with `thinfilm_oblique` at the required angles;
+- sweep ordering, duplicates, one-shot inputs, limits, solver case indexing,
+  invalid numeric tokens, structured CLI errors, last-row failure without a
+  partial table, and agreement with `thinfilm_oblique` for every row;
+- refractive-index table provenance, basis/source requirements, uncertainties,
+  copied mutable inputs, ordered/finite/positive samples, exact knots, linear
+  interpolation, outside-range rejection, and sample/interpolation status;
+- indexed sweep flat-table equivalence, mixed-stack agreement with explicit
+  `thinfilm_oblique` calls at knots and midpoints, both channels, reversed layer
+  order, conservation, table preflight failure, bounds, one-shot inputs, and
+  distinct result metadata;
+- versioned indexed-sweep round trips preserving full tables and uncertainties,
+  strict malformed-input/file-limit rejection, layer/row bounds, range failure,
+  and the 20-row `sweep-indexed` CLI acceptance with no partial output;
+- indexed-loader `max_bytes` override validation (including no I/O for invalid
+  values and bounded reads for large valid overrides), multibyte byte-limit
+  boundaries, and surrogate/UTF-8 provenance rejection and round trips;
+- an independent repository-only complex boundary-condition reference and a
+  fixed 480-case s/p comparison, analytical controls, zero-degree
+  normal-incidence controls, conservation residual diagnostics, and an
+  intentional wrong-T runner failure;
+- randomized scalar invariants using a fixed seed.
+
+## 3. Regression values and precision
+
+The LCD decimal references are rounded for exposition. The implementation
+returns binary64 products such as `0.07149143786400002`. Tests compare using a
+documented absolute tolerance and also check the formatted decimal. Do not
+replace meaningful tolerances with tests that only assert rounded strings.
+
+The thin-film R/T checks compare against separate normal-incidence and oblique
+test-only Fresnel recursions, not only against `R + T = 1`. The lossless
+conservation tolerance is `1e-9` absolute; substantial deviations raise rather
+than being clipped.
+
+`tmm` was not installed in the validation environment, so no external `tmm`
+comparison is claimed. The independent recursion and analytical limits are
+the numerical reference for this increment.
+
+## 4. Coverage
+
+Coverage is measured by `pytest-cov`. The configured threshold is 85% for the
+package. Coverage measures execution of branches in this implementation, not
+the validity of the physics. A high percentage must not be presented as
+scientific validation.
+
+## 5. Clean-environment verification
+
+For a release-style check:
+
+1. Build an sdist and wheel with `python -m build`.
+2. Create a fresh virtual environment outside the repository.
+3. Install the built wheel and its runtime dependencies.
+4. Run an import check and CLI command from a directory outside the source
+   tree.
+5. Optionally install the development extra separately and run the test suite.
+
+The Phase 0 local record records what was actually executed. GitHub Actions
+configuration is not evidence that a remote workflow passed until it has run.
+
+## 6. Physical validation status
+
+**Outstanding.** No measured optical stacks, instrument data, or experimental
+uncertainty analysis are included. No claim of experimental validity is made.

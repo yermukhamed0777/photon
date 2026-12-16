@@ -1,0 +1,93 @@
+# Changelog
+
+All notable changes are recorded here. This project follows a
+human-curated changelog rather than a generated commit list.
+
+## [Unreleased] — Phase 1 increment (in progress)
+
+This increment is not a complete Phase 1 roadmap phase.
+
+### Added
+
+- Narrow normal-incidence, lossless coherent thin-film model using the existing
+  `(R, T)` tuple API and NumPy characteristic matrices.
+- Separate `thinfilm_oblique` model for propagating s/p scalar channels at
+  angles from the surface normal, with critical/nonpropagating rejection,
+  independent Fresnel-recursion checks, and unchanged normal-incidence API.
+- Independent Fresnel-recursion regression checks and a runnable
+  anti-reflection demonstration with explicit CSV output.
+- A runnable angular reflectance comparison example for a bare interface and a
+  fixed quarter-wave coating at 0, 30, 45, Brewster, and 60 degrees.
+- A typed bounded `sweep_thinfilm` helper and additive `photon sweep` CLI
+  command with ordered inputs, duplicate preservation, explicit limit checks,
+  solver case indexing, and JSON result/error envelopes.
+- An immutable wavelength-dependent `RefractiveIndexTable` with strict
+  validation, existing provenance, optional per-sample absolute uncertainties,
+  exact knots, linear interior interpolation, and explicit sample/interpolation
+  status.
+- A separate `sweep_indexed_thinfilm` helper and synthetic comparison example
+  that resolve constant or tabulated film indices per wavelength, preflight
+  tables, reuse the propagating s/p solver, and report resolved indices and
+  provenance without changing constant-index results.
+- A versioned `photon.indexed_sweep` input record, strict bounded loader,
+  deterministic serializer preserving original table samples/uncertainties, and
+  the additive `photon sweep-indexed` CLI experiment.
+- A repository-only independent boundary-condition reference and a deterministic
+  480-case thin-film agreement report with separate analytical and
+  normal-incidence controls, explicit failures, and a `1e-9` tolerance.
+
+### Fixed
+
+- Thin-film layer containers and pairs are explicitly validated; empty lists and
+  empty generators both reduce to the bare interface.
+- Unordered `set` and `frozenset` outer layer containers, including empty ones,
+  now raise `OpticalValidationError`; ordered containers and duplicate layers
+  retain their iteration order.
+- Phase, matrix, boundary-field, and amplitude arithmetic now raise
+  `OpticalValidationError` instead of leaking raw errors, NaN fractions, or
+  warnings for unsupported numerical ranges.
+- Reflected and transmitted powers are computed from amplitudes, checked for
+  bounds and conservation, and only then clipped for tiny binary64 roundoff.
+- The anti-reflection demo no longer executes on import, writes no file by
+  default, and refuses to overwrite an existing output path.
+
+## [0.1.0.dev0] — 2026-12-15
+
+Initial Phase 0 development foundation.
+
+### Added
+
+- Immutable `OpticalLayer` with validated scalar transmittance, optional
+  reflectance and absorptance, classification, thickness units, spectral data,
+  material reference, provenance, and assumptions.
+- Ordered `OpticalStack` with add, remove, replace, cumulative transmission,
+  total transmission, and configuration comparison.
+- Single-pass scalar model with explicit model identifier and assumptions.
+- Illustrative LCD reference stack and external-filter comparison.
+- Simplified equal-luminance optical drive-power relationship.
+- Validated spectral transmittance data, interpolation, explicit out-of-range
+  behavior, and spectral multiplication.
+- Material property provenance schema and in-memory registry.
+- Versioned JSON format, strict parser, file helpers, and CLI with `validate`,
+  `simulate`, and `compare`.
+- Examples, benchmark script, tests, coverage configuration, Ruff and mypy
+  configuration, CI workflow, and Phase 0 documentation.
+
+### Limitations
+
+- Not experimentally validated.
+- No coherent thin-film, multiple-reflection, polarization, scattering, or
+  photometric model.
+- No web interface or visualization.
+- Public package and trademark availability has not been checked.
+
+### Fixed
+
+- Large JSON integers, integer literals beyond Python's configured digit limit,
+  and overflow float literals now produce structured serialization errors
+  instead of escaping the CLI as tracebacks.
+- Spectral transmittance normalizes negative zero so value equality and hashing
+  agree.
+- The equal-luminance ratio now states its positive-transmittance domain
+  explicitly instead of claiming that all zero-transmittance cases are
+  physically unattainable at finite power.

@@ -1,0 +1,44 @@
+name: Feature request
+description: Propose a scoped improvement to Photon
+title: "feature: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Photon is a scientific library. Please separate the proposed capability
+        from any claim that it is experimentally validated.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or scientific question
+      description: What can a user not currently do, and why does it matter?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe inputs, outputs, units, and error behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: assumptions
+    attributes:
+      label: Scientific assumptions and limitations
+      description: What model is needed, and what does it omit?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or existing libraries
+      description: Could an established library such as tmm or a standards implementation be used instead?
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: The proposal does not rely on invented measurements or citations.
+          required: true
+        - label: The proposal respects the Phase 0 scope or explains why that scope should change.
+          required: true
