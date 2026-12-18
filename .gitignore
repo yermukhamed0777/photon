@@ -16,6 +16,7 @@ venv/
 .ruff_cache/
 .test-tmp/
 pytest-cache-files-*/
+pytest-of-*/
 .coverage
 .coverage.*
 htmlcov/

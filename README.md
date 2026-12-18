@@ -81,6 +81,27 @@ On other systems, activate the virtual environment with the usual shell
 command. The development extra installs the tests, coverage, lint, type-check,
 and build tools.
 
+## Fresh-checkout quick starts
+
+With the environment from Installation active, these two commands run from a
+fresh checkout after installing the package.
+
+### Scalar stack check
+
+```powershell
+python -m photon simulate .\data\examples\lcd_reference.json
+```
+
+### Joint thin-film grid
+
+```powershell
+python -m photon rank-grid examples\fixtures\two_film_grid.json --layer-a 0 --offset-a-nm 0 30 60 --layer-b 1 --offset-b-nm 0 30 60 --objective mean-r
+```
+
+The first prints the illustrative scalar stack transmittance; the second
+returns nine 12-sample thin-film candidates and selects ordinal 4 at
+100/140 nm.
+
 ## Python quick start
 
 ```python
@@ -179,6 +200,95 @@ at most `1e-9`; a wrong transmittance is not hidden even when reflectance
 matches. Analytical and zero-degree normal-incidence controls are reported
 separately. This is numerical cross-checking, not experimental validation or a
 `tmm` comparison.
+
+## One-film thickness sensitivity
+
+For an existing indexed-sweep JSON file, compare one layer's ordered thickness
+offsets against the nominal stack while keeping every other input fixed:
+
+```powershell
+python -m photon sensitivity examples/fixtures/indexed_sweep.json --layer-index 0 --offset-nm -5 0 5
+```
+
+The example reports 20 nominal rows and 60 comparison rows at thicknesses 95,
+100, and 105 nm, with zero-offset differences of zero and signed
+perturbed-minus-nominal R/T changes. Up to 64 offsets are consumed and the
+study is preflighted at no more than 4096 evaluated rows including the nominal
+sweep. This is a deterministic sensitivity study of the existing model, not a
+yield, tolerance, device-power, or experimental claim. See
+[ADR 0011](docs/decisions/0011-one-film-thickness-sensitivity.md).
+
+## Ranking explicit thickness offsets
+
+Score and rank only a finite list of offsets you supply, reusing the
+sensitivity preflight and rows without another solver call:
+
+```powershell
+python -m photon rank-thickness examples/fixtures/indexed_sweep.json --layer-index 0 --offset-nm -10 -5 0 5 10 --objective mean-r
+```
+
+The fixture reports five candidates of 20 samples each. The `mean-r` means in
+input order are `0.0372748506989135`, `0.0370268941782299`,
+`0.0368619408795022`, `0.0367826163918785`, and `0.0367895423632782`, selecting
+ordinal 3 (105 nm) uniquely. With `--objective max-r`, all five candidates are
+within `1e-12` of `0.0920133630455244`; all five are returned as tied and
+ordinal 0 (90 nm) is selected. That tie is a property of this synthetic fixture:
+at 450 nm the film index equals the substrate index (1.5), so the worst-case
+reflection is independent of film thickness. Do not read 90 nm as uniquely
+superior.
+
+Each candidate reports ordinal, offset, absolute thickness, sample count,
+equal-weight arithmetic mean and maximum reflectance (`math.fsum`), the first
+worst-case sample, and both changes relative to the separately reported nominal
+scores. Offsets are grouped by input ordinal, so repeated offsets keep their
+identity. Ties are all candidates within `1e-12` absolute of the single global
+minimum, and the earliest supplied ordinal is selected. Scores in JSON are
+exact, unrounded binary64 values. This is a sampled grid with equal weight per
+requested wavelength/angle/channel row: no spectral weighting or illumination
+distribution is assumed, and the result makes no claim of a continuous optimum,
+manufacturing yield, measured benefit, or electrical savings. See
+[ADR 0012](docs/decisions/0012-rank-explicit-thickness-offsets.md).
+
+## Scenario ranking across sampled deviations
+
+Rank a finite candidate list across explicitly supplied thickness deviations
+using the existing ranking/sensitivity computation:
+
+```powershell
+python -m photon rank-scenarios examples/fixtures/indexed_sweep.json --layer-index 0 --candidate-nm 0 5 10 --deviation-nm 0 5 10
+```
+
+The fixture evaluates nine candidate/deviation pairs with 20 optical samples
+each plus 20 baseline rows. The nominal (zero-deviation) winner is ordinal 1
+at 105 nm; the worst-case winner is ordinal 0 at 100 nm. The three candidate
+worst-case mean reflectances are approximately `0.0368619408795022`,
+`0.0368813469095581`, and `0.037054727505380455`. Up to 64 pairs and 4096
+evaluated rows including the baseline are allowed, with an explicit zero
+deviation required. This covers only the supplied scenarios and sampled optical
+grid; it does not infer an error distribution, manufacturing yield, continuous
+optimum, measured performance, or electrical savings. See
+[ADR 0013](docs/decisions/0013-sampled-thickness-scenarios.md).
+
+## Joint two-film thickness grid
+
+Compare two distinct films jointly over an explicit Cartesian offset grid:
+
+```powershell
+python -m photon rank-grid examples/fixtures/two_film_grid.json --layer-a 0 --offset-a-nm 0 30 60 --layer-b 1 --offset-b-nm 0 30 60 --objective mean-r
+```
+
+The synthetic fixture has 3 wavelengths, 2 angles, and both polarizations, so
+each candidate has 12 samples. The 9 joint candidates are ordered first-axis
+major with the second axis varying fastest; both `mean-r` and `max-r` select
+ordinal 4 at 100 nm and 140 nm. The `(70, 110)`, `(100, 140)`, and `(130, 170)`
+nm mean/max R anchors are `(0.029704901477740183, 0.1264845764048949)`,
+`(0.005916491275181828, 0.022694546811241185)`, and
+`(0.01554382228122316, 0.05591679032183687)`. Both films are changed on the same
+stack before solving; independent one-film changes are not added. The grid is
+limited to 64 pairs and 4096 evaluated rows including the separately reported
+original stack. This is only the supplied grid under the existing model
+assumptions, not a continuous optimum, yield, photometric, or energy claim.
+See [ADR 0014](docs/decisions/0014-joint-two-film-thickness-grid.md).
 
 ## LCD reference benchmark
 

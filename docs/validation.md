@@ -71,6 +71,29 @@ The suite covers:
   fixed 480-case s/p comparison, analytical controls, zero-degree
   normal-incidence controls, conservation residual diagnostics, and an
   intentional wrong-T runner failure;
+- one-film thickness-sensitivity preflight/no-solve tests, 64-offset and
+  4096-row limits, repeated-offset/tie behavior, two-layer isolation, directly
+  compared selected 550 nm cases, and the additive `sensitivity` CLI example.
+- explicit-offset ranking: the five fixture candidates with 20 samples each and
+  reference means within `1e-12`, the mean selects ordinal 3 (105 nm), all five
+  `max-r` candidates tie within `1e-12` of `0.0920133630455244` and select
+  ordinal 0, separate nominal scores, unique max winner where mean differs,
+  repeated offsets, reordered ties, no zero offset, a single-global-comparison
+  near-tie chain, one-shot generator inputs, invalid objective/final offset
+  rejected before any solve, reused 64-offset/4096-row limits, no extra solver
+  call, and the additive `rank-thickness` CLI success and failure paths.
+- sampled candidate/deviation scenarios against direct nested-loop meanings,
+  candidate-major flattened ranking order with one ranking call, explicit-zero
+  deviation, signed/repeated scenario order, second-layer isolation, nominal
+  and worst-case global tie chains, exact/excessive pair and row limits,
+  invalid-final-scenario preflight with zero ranking calls, and the additive
+  `rank-scenarios` CLI success/failure paths.
+- joint two-film grid anchors and full-grid direct-call agreement, representative
+  boundary-system reference samples, zero-only second-axis agreement with
+  `rank-thickness`, swapped-axis pairs, a fixed third tabulated film, repeats,
+  generators, ties, nominal reuse, invalid-final and other preflight paths with
+  zero solver calls, exact/excessive pair and row limits, and the additive
+  `rank-grid` CLI success/failure paths.
 - randomized scalar invariants using a fixed seed.
 
 ## 3. Regression values and precision

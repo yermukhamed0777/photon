@@ -35,6 +35,22 @@ This increment is not a complete Phase 1 roadmap phase.
 - A repository-only independent boundary-condition reference and a deterministic
   480-case thin-film agreement report with separate analytical and
   normal-incidence controls, explicit failures, and a `1e-9` tolerance.
+- A typed one-film thickness-sensitivity study over indexed-sweep inputs and the
+  additive `photon sensitivity` CLI, with preflight bounds, immutable perturbed
+  requests, signed R/T differences, and first-occurrence maximum-case selection.
+- A typed ranking helper over the sensitivity rows and the additive
+  `photon rank-thickness` CLI for explicitly supplied offsets: equal-weight
+  mean/max reflectance scores, separate nominal scores, repeated-offset
+  identity, a single global `1e-12` tie comparison with earliest-ordinal
+  selection, and exact unrounded JSON scores.
+- A typed candidate/deviation scenario ranking helper and additive
+  `photon rank-scenarios` CLI that evaluate one flattened mean-r ranking call,
+  require an explicit zero deviation, report every scenario mean and realized
+  thickness, and separately select nominal and worst-case winners.
+- A typed joint two-film grid ranking helper and additive `photon rank-grid`
+  CLI that modify both selected layers on the same stack, preserve repeat
+  axis ordinals, score every pair against the separately reported nominal,
+  and select mean-r/max-r winners with the existing global tie policy.
 
 ### Fixed
 

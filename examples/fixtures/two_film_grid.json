@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "kind": "photon.indexed_sweep",
+  "wavelength_nm": [
+    450.0,
+    550.0,
+    650.0
+  ],
+  "angle_deg": [
+    0.0,
+    45.0
+  ],
+  "polarization": "both",
+  "n_incident": 1.0,
+  "n_substrate": 1.5,
+  "layers": [
+    {
+      "thickness_nm": 70.0,
+      "n": 1.33
+    },
+    {
+      "thickness_nm": 110.0,
+      "n": 1.8
+    }
+  ]
+}

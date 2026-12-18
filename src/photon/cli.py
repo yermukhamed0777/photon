@@ -13,6 +13,12 @@ from photon.core.exceptions import PhotonError
 from photon.io.indexed_sweep import load_indexed_sweep_file
 from photon.io.json_io import load_stack_file
 from photon.optics import sweep_thinfilm
+from photon.ranking import (
+    rank_scenario_candidates,
+    rank_thickness_candidates,
+    rank_thickness_grid,
+)
+from photon.sensitivity import thickness_sensitivity
 
 CLI_SCHEMA_VERSION = "1.0"
 EXIT_OK = 0
@@ -24,7 +30,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="photon",
         description=(
             "Validate, simulate, and compare passive optical stacks, and run "
-            "bounded thin-film and indexed-material sweeps."
+            "bounded thin-film, indexed-material, and sensitivity studies."
         ),
     )
     parser.add_argument(
@@ -104,6 +110,129 @@ def _parser() -> argparse.ArgumentParser:
         "path",
         metavar="FILE",
         help="indexed-sweep JSON file",
+    )
+    sensitivity_parser = commands.add_parser(
+        "sensitivity",
+        help="compare one film thickness across an indexed sweep",
+    )
+    sensitivity_parser.add_argument(
+        "path",
+        metavar="FILE",
+        help="indexed-sweep JSON file",
+    )
+    sensitivity_parser.add_argument(
+        "--layer-index",
+        required=True,
+        metavar="N",
+        help="zero-based layer index to vary",
+    )
+    sensitivity_parser.add_argument(
+        "--offset-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help="ordered thickness offsets in nanometres",
+    )
+    ranking_parser = commands.add_parser(
+        "rank-thickness",
+        help="score and rank explicitly supplied film-thickness offsets",
+    )
+    ranking_parser.add_argument(
+        "path",
+        metavar="FILE",
+        help="indexed-sweep JSON file",
+    )
+    ranking_parser.add_argument(
+        "--layer-index",
+        required=True,
+        metavar="N",
+        help="zero-based layer index to vary",
+    )
+    ranking_parser.add_argument(
+        "--offset-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help="ordered thickness offsets in nanometres to score",
+    )
+    ranking_parser.add_argument(
+        "--objective",
+        required=True,
+        metavar="OBJECTIVE",
+        help="minimization objective: mean-r or max-r",
+    )
+    scenarios_parser = commands.add_parser(
+        "rank-scenarios",
+        help="rank film-thickness candidates across explicit deviations",
+    )
+    scenarios_parser.add_argument(
+        "path",
+        metavar="FILE",
+        help="indexed-sweep JSON file",
+    )
+    scenarios_parser.add_argument(
+        "--layer-index",
+        required=True,
+        metavar="N",
+        help="zero-based layer index to vary",
+    )
+    scenarios_parser.add_argument(
+        "--candidate-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help=("ordered candidate thickness offsets in nanometres, relative to the input thickness"),
+    )
+    scenarios_parser.add_argument(
+        "--deviation-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help=(
+            "ordered deviations in nanometres relative to each candidate; an "
+            "explicit zero deviation is required"
+        ),
+    )
+    grid_parser = commands.add_parser(
+        "rank-grid",
+        help="rank a joint two-film thickness grid",
+    )
+    grid_parser.add_argument(
+        "path",
+        metavar="FILE",
+        help="indexed-sweep JSON file",
+    )
+    grid_parser.add_argument(
+        "--layer-a",
+        required=True,
+        metavar="N",
+        help="zero-based index of the first varied layer",
+    )
+    grid_parser.add_argument(
+        "--offset-a-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help="ordered offsets in nanometres for the first layer",
+    )
+    grid_parser.add_argument(
+        "--layer-b",
+        required=True,
+        metavar="N",
+        help="zero-based index of the second varied layer",
+    )
+    grid_parser.add_argument(
+        "--offset-b-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help="ordered offsets in nanometres for the second layer",
+    )
+    grid_parser.add_argument(
+        "--objective",
+        required=True,
+        metavar="OBJECTIVE",
+        help="minimization objective: mean-r or max-r",
     )
     return parser
 
@@ -189,6 +318,13 @@ def _parse_float_tokens(tokens: Sequence[str], name: str) -> tuple[float, ...]:
     )
 
 
+def _parse_layer_index_token(token: str) -> int:
+    try:
+        return int(token, 10)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("layer_index must be a zero-based integer.") from exc
+
+
 def _parse_layers(
     raw_layers: Sequence[Sequence[str]] | None,
 ) -> tuple[tuple[float, float], ...]:
@@ -236,6 +372,95 @@ def _run_sweep_indexed(path: str) -> int:
     return EXIT_OK
 
 
+def _run_sensitivity(
+    path: str,
+    layer_index_token: str,
+    offset_tokens: Sequence[str],
+) -> int:
+    request = load_indexed_sweep_file(path)
+    layer_index = _parse_layer_index_token(layer_index_token)
+    offsets = _parse_float_tokens(offset_tokens, "offset_nm")
+    result = thickness_sensitivity(
+        request,
+        layer_index=layer_index,
+        offset_nm=offsets,
+    )
+    payload = _success("sensitivity")
+    payload.update(result.to_dict())
+    _emit(payload)
+    return EXIT_OK
+
+
+def _run_rank_thickness(
+    path: str,
+    layer_index_token: str,
+    offset_tokens: Sequence[str],
+    objective: str,
+) -> int:
+    request = load_indexed_sweep_file(path)
+    layer_index = _parse_layer_index_token(layer_index_token)
+    offsets = _parse_float_tokens(offset_tokens, "offset_nm")
+    result = rank_thickness_candidates(
+        request,
+        layer_index=layer_index,
+        offset_nm=offsets,
+        objective=objective,  # type: ignore[arg-type]
+    )
+    payload = _success("rank-thickness")
+    payload.update(result.to_dict())
+    _emit(payload)
+    return EXIT_OK
+
+
+def _run_rank_scenarios(
+    path: str,
+    layer_index_token: str,
+    candidate_tokens: Sequence[str],
+    deviation_tokens: Sequence[str],
+) -> int:
+    request = load_indexed_sweep_file(path)
+    layer_index = _parse_layer_index_token(layer_index_token)
+    candidates = _parse_float_tokens(candidate_tokens, "candidate_nm")
+    deviations = _parse_float_tokens(deviation_tokens, "deviation_nm")
+    result = rank_scenario_candidates(
+        request,
+        layer_index=layer_index,
+        candidate_nm=candidates,
+        deviation_nm=deviations,
+    )
+    payload = _success("rank-scenarios")
+    payload.update(result.to_dict())
+    _emit(payload)
+    return EXIT_OK
+
+
+def _run_rank_grid(
+    path: str,
+    layer_a_token: str,
+    offset_a_tokens: Sequence[str],
+    layer_b_token: str,
+    offset_b_tokens: Sequence[str],
+    objective: str,
+) -> int:
+    request = load_indexed_sweep_file(path)
+    layer_a = _parse_layer_index_token(layer_a_token)
+    layer_b = _parse_layer_index_token(layer_b_token)
+    offsets_a = _parse_float_tokens(offset_a_tokens, "offset_a_nm")
+    offsets_b = _parse_float_tokens(offset_b_tokens, "offset_b_nm")
+    result = rank_thickness_grid(
+        request,
+        layer_a=layer_a,
+        layer_b=layer_b,
+        offset_a_nm=offsets_a,
+        offset_b_nm=offsets_b,
+        objective=objective,
+    )
+    payload = _success("rank-grid")
+    payload.update(result.to_dict())
+    _emit(payload)
+    return EXIT_OK
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI and return a process exit code."""
     args = _parser().parse_args(argv)
@@ -257,6 +482,35 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         if args.command == "sweep-indexed":
             return _run_sweep_indexed(args.path)
+        if args.command == "sensitivity":
+            return _run_sensitivity(
+                args.path,
+                args.layer_index,
+                args.offset_nm,
+            )
+        if args.command == "rank-scenarios":
+            return _run_rank_scenarios(
+                args.path,
+                args.layer_index,
+                args.candidate_nm,
+                args.deviation_nm,
+            )
+        if args.command == "rank-grid":
+            return _run_rank_grid(
+                args.path,
+                args.layer_a,
+                args.offset_a_nm,
+                args.layer_b,
+                args.offset_b_nm,
+                args.objective,
+            )
+        if args.command == "rank-thickness":
+            return _run_rank_thickness(
+                args.path,
+                args.layer_index,
+                args.offset_nm,
+                args.objective,
+            )
     except (PhotonError, OSError, UnicodeError, ValueError, OverflowError) as exc:
         _emit(_error(getattr(args, "command", None), exc), stream=sys.stderr)
         return EXIT_INVALID_INPUT
