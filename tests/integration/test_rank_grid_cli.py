@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = PROJECT_ROOT / "examples" / "fixtures" / "two_film_grid.json"
 
@@ -54,19 +56,16 @@ def test_rank_grid_example_mean_r() -> None:
     assert payload["selected_thickness_b_nm"] == 140.0
     assert payload["nominal"]["sample_count"] == 12
     assert all(candidate["sample_count"] == 12 for candidate in payload["candidates"])
-    assert [
-        (
-            payload["candidates"][ordinal]["thickness_a_nm"],
-            payload["candidates"][ordinal]["thickness_b_nm"],
-            payload["candidates"][ordinal]["mean_reflectance"],
-            payload["candidates"][ordinal]["max_reflectance"],
-        )
-        for ordinal in (0, 4, 8)
-    ] == [
-        (70.0, 110.0, 0.029704901477740183, 0.1264845764048949),
-        (100.0, 140.0, 0.005916491275181828, 0.022694546811241185),
-        (130.0, 170.0, 0.01554382228122316, 0.05591679032183687),
-    ]
+    for ordinal, a, b, mean_r, max_r in (
+        (0, 70.0, 110.0, 0.029704901477740183, 0.1264845764048949),
+        (4, 100.0, 140.0, 0.005916491275181828, 0.022694546811241185),
+        (8, 130.0, 170.0, 0.01554382228122316, 0.05591679032183687),
+    ):
+        candidate = payload["candidates"][ordinal]
+        assert candidate["ordinal"] == ordinal
+        assert (candidate["thickness_a_nm"], candidate["thickness_b_nm"]) == (a, b)
+        assert candidate["mean_reflectance"] == pytest.approx(mean_r, abs=1e-12, rel=0)
+        assert candidate["max_reflectance"] == pytest.approx(max_r, abs=1e-12, rel=0)
 
 
 def test_rank_grid_example_max_r_selects_same_ordinal() -> None:

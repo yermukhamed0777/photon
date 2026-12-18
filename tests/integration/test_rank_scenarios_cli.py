@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = PROJECT_ROOT / "examples" / "fixtures" / "indexed_sweep.json"
 
@@ -57,11 +59,10 @@ def test_rank_scenarios_example() -> None:
         for candidate in payload["candidates"]
         for scenario in candidate["scenarios"]
     )
-    assert [candidate["worst_mean_reflectance"] for candidate in payload["candidates"]] == [
-        0.0368619408795022,
-        0.0368813469095581,
-        0.037054727505380455,
-    ]
+    scores = [candidate["worst_mean_reflectance"] for candidate in payload["candidates"]]
+    assert scores == pytest.approx(
+        [0.0368619408795022, 0.0368813469095581, 0.037054727505380455], abs=1e-12, rel=0
+    )
     assert "supplied candidate/deviation scenarios only" in payload["scenario_model"]
 
 
