@@ -290,6 +290,50 @@ original stack. This is only the supplied grid under the existing model
 assumptions, not a continuous optimum, yield, photometric, or energy claim.
 See [ADR 0014](docs/decisions/0014-joint-two-film-thickness-grid.md).
 
+## Screening joint grids against reflectance ceilings
+
+Filter the same jointly solved film grid against required mean and peak
+reflectance ceilings in the unitless inclusive range `[0, 1]`:
+
+```powershell
+python -m photon screen-grid examples/fixtures/two_film_grid.json --layer-a 0 --offset-a-nm 0 30 60 --layer-b 1 --offset-b-nm 0 30 60 --objective mean-r --mean-r-limit 0.016 --peak-r-limit 0.04
+```
+
+This reuses one `rank-grid` calculation and does not run extra solver calls.
+Candidates qualify only when both unrounded scores are less than or equal to
+their ceilings; the ranking tolerance is used only to tie qualifying designs.
+The example ceilings qualify ordinals 4, 5, and 7 and select ordinal 4 at
+100/140 nm. Limits `(0.010, 0.03)` qualify only ordinal 4; `(0.005, 0.02)`
+qualify none and exit 1 with null selection. Invalid limits exit 2 with empty
+stdout. Each candidate keeps its ordinals, offsets, worst sample, both scores,
+signed headroom, failed criteria, and qualification flag. The ceilings are
+user-defined for the sampled grid only, not physical certification, a
+continuous-band guarantee, or a power claim. See
+[ADR 0015](docs/decisions/0015-reflectance-limit-grid-screening.md).
+
+## Comparing screening on two sampling grids
+
+Compare screening results on the original sampling axes and an explicit nested
+refined wavelength/angle grid:
+
+```powershell
+python -m photon compare-sampling examples/fixtures/two_film_grid.json --layer-a 0 --offset-a-nm 0 30 60 --layer-b 1 --offset-b-nm 0 30 60 --objective mean-r --mean-r-limit 0.016 --peak-r-limit 0.04 --refined-wavelength-nm 450 475 500 525 550 575 600 625 650 --refined-angle-deg 0 15 30 45
+```
+
+The original grid has 12 rows per design and the refined grid 72. With these
+ceilings the original qualifying ordinals are 4, 5, and 7; the refined grid
+qualifies 4 and 5, so ordinal 7 is newly disqualified because its refined mean
+exceeds the mean ceiling. Ordinal 7 changes from original mean/peak
+`0.015218544057017287` / `0.030658875568697046` to refined
+`0.01620062156863942` / `0.03962302527652769`. Both grids select ordinal 4 at
+100/140 nm. The comparison reports per-ordinal signed deltas, newly qualifying
+and newly disqualified lists, null winners when none qualify, and retains the
+64-pair/work limits. Denser equal-weight sampling can change the mean by
+changing which points contribute; a nested grid's sampled maximum cannot
+decrease beyond numerical roundoff. This is not proof of convergence,
+continuous-band performance, or certification. See
+[ADR 0016](docs/decisions/0016-two-grid-sampling-comparison.md).
+
 ## LCD reference benchmark
 
 The preset in `photon.displays.presets` contains these illustrative layers:

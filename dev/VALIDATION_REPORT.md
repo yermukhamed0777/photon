@@ -1,20 +1,28 @@
 # Local validation
 
-The O–V source snapshot was tested locally on Windows with CPython 3.14.6. The
-full suite passed 776 tests with 92.68% coverage. Ruff lint and format checks
-and mypy passed. A local sdist/wheel build and fresh isolated-wheel installation
-were verified; module CLI commands passed, including invalid-input exit 2 with
-empty stdout.
+The W–Z source candidate was replayed from the public O–V base and tested
+locally on Windows with CPython 3.14.6. The full suite passed 842 tests with
+92.08% statement coverage. Ruff lint and format checks (108 files) and mypy
+(32 source files) passed. A local sdist/wheel build and fresh isolated-wheel
+installation were verified; module help, prior commands, and the new
+`screen-grid` and `compare-sampling` paths passed, including invalid-input
+exit 2 with empty stdout.
 
 The 480-case numerical comparison passed with 5 analytical and 40
-normal-incidence controls; maximum R/T differences remained `1.166e-15` and
-`2.109e-15`. One-film sensitivity (60 comparison rows), explicit-offset
-ranking, sampled scenario ranking (nominal 105 nm versus worst-case 100 nm),
-and joint two-film grid ranking (9 candidates, 12 samples; both objectives
-select ordinal 4 at 100/140 nm) passed direct/reference and CLI checks. The
-grid is a comparison over supplied offsets only, not a continuous optimum,
-yield, photometric, or electrical-savings claim.
+normal-incidence controls; maximum R/T differences were `1.16573417585641e-15`
+and `2.1094237467878e-15`. On the joint two-film fixture, `screen-grid`
+qualifies ordinals 4, 5, and 7 at ceilings `(0.016, 0.04)`, only 4 at
+`(0.010, 0.03)`, and none at `(0.005, 0.02)` with exit 1 and null selection.
+`compare-sampling` changes 12 to 72 rows per design, qualifies `4,5,7` to
+`4,5`, retains winner 4 at 100/140 nm, and disqualifies ordinal 7 by mean:
+`0.015218544057017287` to `0.01620062156863942`. Ceilings apply to the sampled
+grid with exact `<=` eligibility; `1e-12` is only the qualifying tie rule.
+Huge positive/negative integer ceilings raise `OpticalValidationError` before
+ranking. Denser sampling can change the mean by changing contributing points;
+a nested grid's sampled maximum cannot decrease beyond numerical roundoff.
+This is not convergence, continuous-band, certification, yield, photometric,
+or electrical-savings proof.
 
 The public GitHub Actions workflow targets Python 3.10–3.14; it has not run
-against this O–V candidate. Only Windows CPython 3.14.6 was exercised locally.
-No physical validation is claimed.
+against this W–Z candidate. Only Windows CPython 3.14.6 was exercised locally.
+No external `tmm` comparison or physical validation is claimed.

@@ -51,9 +51,21 @@ This increment is not a complete Phase 1 roadmap phase.
   CLI that modify both selected layers on the same stack, preserve repeat
   axis ordinals, score every pair against the separately reported nominal,
   and select mean-r/max-r winners with the existing global tie policy.
+- A typed reflectance-limit screening helper and additive `photon screen-grid`
+  CLI that reuse the joint grid once, report exact limit headroom and failed
+  criteria, and select only from qualifying candidates without admitting
+  over-limit designs through a tie tolerance.
+- A typed two-grid sampling comparison and additive `photon compare-sampling`
+  CLI that reuse two standalone screens, preserve candidate ordinals and exact
+  limits, report signed mean/peak deltas plus newly qualifying/disqualified
+  lists, and preflight nested axes, table domains, pair and combined work bounds.
 
 ### Fixed
 
+- Reflectance ceilings that cannot be represented as binary64 now raise
+  `OpticalValidationError` before any grid solve, including huge positive or
+  negative integers, instead of leaking a raw `OverflowError`; production
+  eligibility remains an exact `<=` comparison with no added tolerance.
 - Thin-film layer containers and pairs are explicitly validated; empty lists and
   empty generators both reduce to the bare interface.
 - Unordered `set` and `frozenset` outer layer containers, including empty ones,

@@ -14,14 +14,17 @@ from photon.io.indexed_sweep import load_indexed_sweep_file
 from photon.io.json_io import load_stack_file
 from photon.optics import sweep_thinfilm
 from photon.ranking import (
+    compare_grid_sampling,
     rank_scenario_candidates,
     rank_thickness_candidates,
     rank_thickness_grid,
+    screen_thickness_grid,
 )
 from photon.sensitivity import thickness_sensitivity
 
 CLI_SCHEMA_VERSION = "1.0"
 EXIT_OK = 0
+EXIT_NO_QUALIFYING_DESIGN = 1
 EXIT_INVALID_INPUT = 2
 
 
@@ -233,6 +236,126 @@ def _parser() -> argparse.ArgumentParser:
         required=True,
         metavar="OBJECTIVE",
         help="minimization objective: mean-r or max-r",
+    )
+    screen_parser = commands.add_parser(
+        "screen-grid",
+        help="screen a joint two-film thickness grid against reflectance ceilings",
+    )
+    screen_parser.add_argument(
+        "path",
+        metavar="FILE",
+        help="indexed-sweep JSON file",
+    )
+    screen_parser.add_argument(
+        "--layer-a",
+        required=True,
+        metavar="N",
+        help="zero-based index of the first varied layer",
+    )
+    screen_parser.add_argument(
+        "--offset-a-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help="ordered offsets in nanometres for the first layer",
+    )
+    screen_parser.add_argument(
+        "--layer-b",
+        required=True,
+        metavar="N",
+        help="zero-based index of the second varied layer",
+    )
+    screen_parser.add_argument(
+        "--offset-b-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help="ordered offsets in nanometres for the second layer",
+    )
+    screen_parser.add_argument(
+        "--objective",
+        required=True,
+        metavar="OBJECTIVE",
+        help="qualifying selection objective: mean-r or max-r",
+    )
+    screen_parser.add_argument(
+        "--mean-r-limit",
+        required=True,
+        metavar="FRACTION",
+        help="required user-defined mean reflectance ceiling in [0, 1]",
+    )
+    screen_parser.add_argument(
+        "--peak-r-limit",
+        required=True,
+        metavar="FRACTION",
+        help="required user-defined peak reflectance ceiling in [0, 1]",
+    )
+    comparison_parser = commands.add_parser(
+        "compare-sampling",
+        help="compare screening on original and nested refined sampling grids",
+    )
+    comparison_parser.add_argument(
+        "path",
+        metavar="FILE",
+        help="indexed-sweep JSON file",
+    )
+    comparison_parser.add_argument(
+        "--layer-a",
+        required=True,
+        metavar="N",
+        help="zero-based index of the first varied layer",
+    )
+    comparison_parser.add_argument(
+        "--offset-a-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help="ordered offsets in nanometres for the first layer",
+    )
+    comparison_parser.add_argument(
+        "--layer-b",
+        required=True,
+        metavar="N",
+        help="zero-based index of the second varied layer",
+    )
+    comparison_parser.add_argument(
+        "--offset-b-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help="ordered offsets in nanometres for the second layer",
+    )
+    comparison_parser.add_argument(
+        "--objective",
+        required=True,
+        metavar="OBJECTIVE",
+        help="qualifying selection objective: mean-r or max-r",
+    )
+    comparison_parser.add_argument(
+        "--mean-r-limit",
+        required=True,
+        metavar="FRACTION",
+        help="required user-defined mean reflectance ceiling in [0, 1]",
+    )
+    comparison_parser.add_argument(
+        "--peak-r-limit",
+        required=True,
+        metavar="FRACTION",
+        help="required user-defined peak reflectance ceiling in [0, 1]",
+    )
+    comparison_parser.add_argument(
+        "--refined-wavelength-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help="explicit refined wavelength axis retaining original endpoints",
+    )
+    comparison_parser.add_argument(
+        "--refined-angle-deg",
+        nargs="+",
+        required=True,
+        metavar="DEG",
+        help="explicit refined angle axis retaining original endpoints",
     )
     return parser
 
@@ -461,6 +584,81 @@ def _run_rank_grid(
     return EXIT_OK
 
 
+def _run_screen_grid(
+    path: str,
+    layer_a_token: str,
+    offset_a_tokens: Sequence[str],
+    layer_b_token: str,
+    offset_b_tokens: Sequence[str],
+    objective: str,
+    mean_r_limit_token: str,
+    peak_r_limit_token: str,
+) -> int:
+    request = load_indexed_sweep_file(path)
+    layer_a = _parse_layer_index_token(layer_a_token)
+    layer_b = _parse_layer_index_token(layer_b_token)
+    offsets_a = _parse_float_tokens(offset_a_tokens, "offset_a_nm")
+    offsets_b = _parse_float_tokens(offset_b_tokens, "offset_b_nm")
+    mean_r_limit = _parse_float_token(mean_r_limit_token, "mean_r_limit")
+    peak_r_limit = _parse_float_token(peak_r_limit_token, "peak_r_limit")
+    result = screen_thickness_grid(
+        request,
+        layer_a=layer_a,
+        layer_b=layer_b,
+        offset_a_nm=offsets_a,
+        offset_b_nm=offsets_b,
+        objective=objective,
+        mean_r_limit=mean_r_limit,
+        peak_r_limit=peak_r_limit,
+    )
+    payload = _success("screen-grid")
+    payload.update(result.to_dict())
+    _emit(payload)
+    return EXIT_OK if result.qualifying_count else EXIT_NO_QUALIFYING_DESIGN
+
+
+def _run_compare_sampling(
+    path: str,
+    layer_a_token: str,
+    offset_a_tokens: Sequence[str],
+    layer_b_token: str,
+    offset_b_tokens: Sequence[str],
+    objective: str,
+    mean_r_limit_token: str,
+    peak_r_limit_token: str,
+    refined_wavelength_tokens: Sequence[str],
+    refined_angle_tokens: Sequence[str],
+) -> int:
+    request = load_indexed_sweep_file(path)
+    layer_a = _parse_layer_index_token(layer_a_token)
+    layer_b = _parse_layer_index_token(layer_b_token)
+    offsets_a = _parse_float_tokens(offset_a_tokens, "offset_a_nm")
+    offsets_b = _parse_float_tokens(offset_b_tokens, "offset_b_nm")
+    mean_r_limit = _parse_float_token(mean_r_limit_token, "mean_r_limit")
+    peak_r_limit = _parse_float_token(peak_r_limit_token, "peak_r_limit")
+    refined_wavelengths = _parse_float_tokens(
+        refined_wavelength_tokens,
+        "refined_wavelength_nm",
+    )
+    refined_angles = _parse_float_tokens(refined_angle_tokens, "refined_angle_deg")
+    result = compare_grid_sampling(
+        request,
+        layer_a=layer_a,
+        layer_b=layer_b,
+        offset_a_nm=offsets_a,
+        offset_b_nm=offsets_b,
+        objective=objective,
+        mean_r_limit=mean_r_limit,
+        peak_r_limit=peak_r_limit,
+        refined_wavelength_nm=refined_wavelengths,
+        refined_angle_deg=refined_angles,
+    )
+    payload = _success("compare-sampling")
+    payload.update(result.to_dict())
+    _emit(payload)
+    return EXIT_OK if result.refined.qualifying_count else EXIT_NO_QUALIFYING_DESIGN
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI and return a process exit code."""
     args = _parser().parse_args(argv)
@@ -503,6 +701,30 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.layer_b,
                 args.offset_b_nm,
                 args.objective,
+            )
+        if args.command == "screen-grid":
+            return _run_screen_grid(
+                args.path,
+                args.layer_a,
+                args.offset_a_nm,
+                args.layer_b,
+                args.offset_b_nm,
+                args.objective,
+                args.mean_r_limit,
+                args.peak_r_limit,
+            )
+        if args.command == "compare-sampling":
+            return _run_compare_sampling(
+                args.path,
+                args.layer_a,
+                args.offset_a_nm,
+                args.layer_b,
+                args.offset_b_nm,
+                args.objective,
+                args.mean_r_limit,
+                args.peak_r_limit,
+                args.refined_wavelength_nm,
+                args.refined_angle_deg,
             )
         if args.command == "rank-thickness":
             return _run_rank_thickness(

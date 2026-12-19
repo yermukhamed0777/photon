@@ -94,6 +94,17 @@ The suite covers:
   generators, ties, nominal reuse, invalid-final and other preflight paths with
   zero solver calls, exact/excessive pair and row limits, and the additive
   `rank-grid` CLI success/failure paths.
+- reflectance-limit screening reference cases for both objectives, exact
+  `math.nextafter` boundaries, signed headroom and failed criteria, retained
+  candidate/worst-sample data, a controlled over-limit winner excluded from
+  qualifying ties, one ranking call, zero-solve invalid limits, and the
+  additive `screen-grid` CLI success/no-qualifying/invalid paths.
+- two-grid screening comparison against two standalone screens for both
+  objectives, original 12/refined 72 rows, original/refined qualifying and tie
+  sets, newly qualifying/disqualified ordinals, signed per-ordinal deltas,
+  null winners, repeated offsets, controlled changed winners, nested-axis/
+  table-domain/work preflight with zero screen calls, bounded refined
+  iterables, and the additive `compare-sampling` CLI paths.
 - randomized scalar invariants using a fixed seed.
 
 ## 3. Regression values and precision

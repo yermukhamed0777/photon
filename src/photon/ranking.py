@@ -19,9 +19,16 @@ from photon.io.indexed_sweep import IndexedSweepInput
 from photon.optics.indexed_sweep import (
     IndexedThinFilmSweepResult,
     IndexedThinFilmSweepRow,
+    _preflight_resolved_indices,
+    _validated_indexed_layers,
     sweep_indexed_thinfilm,
 )
-from photon.optics.sweep import MAX_ROWS, _bounded_ordered_values
+from photon.optics.sweep import (
+    MAX_ROWS,
+    _bounded_ordered_values,
+    _validated_angles,
+    _validated_wavelengths,
+)
 from photon.sensitivity import (
     MAX_SENSITIVITY_OFFSETS,
     SensitivityRow,
@@ -30,6 +37,7 @@ from photon.sensitivity import (
 from photon.validation.checks import require_finite
 
 RANKING_OBJECTIVES = ("mean-r", "max-r")
+SCREENING_CRITERIA = ("mean-r", "peak-r")
 TIE_ABSOLUTE_TOLERANCE = 1e-12
 SAMPLING_MODEL = (
     "sampled grid: every requested wavelength/angle/channel row has equal weight, "
@@ -41,10 +49,12 @@ SCENARIO_MODEL = (
 )
 
 RankingObjective = Literal["mean-r", "max-r"]
+ScreeningCriterion = Literal["mean-r", "peak-r"]
 
 __all__ = [
     "RANKING_OBJECTIVES",
     "SAMPLING_MODEL",
+    "SCREENING_CRITERIA",
     "TIE_ABSOLUTE_TOLERANCE",
     "NominalScore",
     "RankingObjective",
@@ -52,13 +62,20 @@ __all__ = [
     "ScenarioCandidateScore",
     "ScenarioRanking",
     "ScenarioScore",
+    "ScreeningCriterion",
     "ThicknessCandidateScore",
     "ThicknessGridCandidateScore",
+    "ThicknessGridCandidateScreening",
     "ThicknessGridRanking",
+    "ThicknessGridSamplingCandidateComparison",
+    "ThicknessGridSamplingComparison",
+    "ThicknessGridScreening",
     "ThicknessRanking",
     "rank_thickness_grid",
+    "compare_grid_sampling",
     "rank_scenario_candidates",
     "rank_thickness_candidates",
+    "screen_thickness_grid",
 ]
 
 
@@ -209,6 +226,146 @@ class ThicknessGridRanking:
             "selected_offset_b_nm": self.selected.offset_b_nm,
             "selected_thickness_a_nm": self.selected.thickness_a_nm,
             "selected_thickness_b_nm": self.selected.thickness_b_nm,
+        }
+
+
+@dataclass(frozen=True)
+class ThicknessGridCandidateScreening:
+    """One grid candidate with exact ceiling checks and signed headroom."""
+
+    candidate: ThicknessGridCandidateScore
+    mean_headroom: float
+    peak_headroom: float
+    failed_criteria: tuple[ScreeningCriterion, ...]
+    qualifies: bool
+
+    @property
+    def ordinal(self) -> int:
+        return self.candidate.ordinal
+
+    @property
+    def axis_a_ordinal(self) -> int:
+        return self.candidate.axis_a_ordinal
+
+    @property
+    def axis_b_ordinal(self) -> int:
+        return self.candidate.axis_b_ordinal
+
+    @property
+    def offset_a_nm(self) -> float:
+        return self.candidate.offset_a_nm
+
+    @property
+    def offset_b_nm(self) -> float:
+        return self.candidate.offset_b_nm
+
+    @property
+    def thickness_a_nm(self) -> float:
+        return self.candidate.thickness_a_nm
+
+    @property
+    def thickness_b_nm(self) -> float:
+        return self.candidate.thickness_b_nm
+
+    @property
+    def sample_count(self) -> int:
+        return self.candidate.sample_count
+
+    @property
+    def mean_reflectance(self) -> float:
+        return self.candidate.mean_reflectance
+
+    @property
+    def max_reflectance(self) -> float:
+        return self.candidate.max_reflectance
+
+    @property
+    def delta_mean_reflectance(self) -> float:
+        return self.candidate.delta_mean_reflectance
+
+    @property
+    def delta_max_reflectance(self) -> float:
+        return self.candidate.delta_max_reflectance
+
+    @property
+    def worst_case(self) -> _WorstCaseSample:
+        return self.candidate.worst_case
+
+    def to_dict(self) -> dict[str, object]:
+        payload = self.candidate.to_dict()
+        payload.update(
+            {
+                "mean_headroom": self.mean_headroom,
+                "peak_headroom": self.peak_headroom,
+                "failed_criteria": list(self.failed_criteria),
+                "qualifies": self.qualifies,
+            }
+        )
+        return payload
+
+
+@dataclass(frozen=True)
+class ThicknessGridScreening:
+    """Screening result retaining all candidates and qualifying-only selection."""
+
+    layer_a: int
+    layer_b: int
+    nominal_thickness_a_nm: float
+    nominal_thickness_b_nm: float
+    offset_a_nm: tuple[float, ...]
+    offset_b_nm: tuple[float, ...]
+    objective: RankingObjective
+    mean_r_limit: float
+    peak_r_limit: float
+    tie_tolerance: float
+    nominal: NominalScore
+    candidates: tuple[ThicknessGridCandidateScreening, ...]
+    qualifying_ordinals: tuple[int, ...]
+    minimum_qualifying_score: float | None
+    tied_ordinals: tuple[int, ...]
+    selected_ordinal: int | None
+
+    @property
+    def total(self) -> int:
+        return len(self.candidates)
+
+    @property
+    def qualifying_count(self) -> int:
+        return len(self.qualifying_ordinals)
+
+    @property
+    def selected(self) -> ThicknessGridCandidateScreening | None:
+        if self.selected_ordinal is None:
+            return None
+        return self.candidates[self.selected_ordinal]
+
+    def to_dict(self) -> dict[str, object]:
+        selected = self.selected
+        return {
+            "layer_a": self.layer_a,
+            "layer_b": self.layer_b,
+            "nominal_thickness_a_nm": self.nominal_thickness_a_nm,
+            "nominal_thickness_b_nm": self.nominal_thickness_b_nm,
+            "offset_a_nm": list(self.offset_a_nm),
+            "offset_b_nm": list(self.offset_b_nm),
+            "objective": self.objective,
+            "mean_r_limit": self.mean_r_limit,
+            "peak_r_limit": self.peak_r_limit,
+            "tie_tolerance": self.tie_tolerance,
+            "sampling_model": SAMPLING_MODEL,
+            "nominal": self.nominal.to_dict(),
+            "total": self.total,
+            "candidate_count": self.total,
+            "qualifying_count": self.qualifying_count,
+            "qualifying_ordinals": list(self.qualifying_ordinals),
+            "minimum_qualifying_score": self.minimum_qualifying_score,
+            "tied_ordinals": list(self.tied_ordinals),
+            "selected_ordinal": self.selected_ordinal,
+            "selected_offset_a_nm": None if selected is None else selected.offset_a_nm,
+            "selected_offset_b_nm": None if selected is None else selected.offset_b_nm,
+            "selected_thickness_a_nm": (None if selected is None else selected.thickness_a_nm),
+            "selected_thickness_b_nm": (None if selected is None else selected.thickness_b_nm),
+            "candidates": [candidate.to_dict() for candidate in self.candidates],
         }
 
 
@@ -854,4 +1011,364 @@ def rank_thickness_grid(
         minimum_score=minimum_score,
         tied_ordinals=tied_ordinals,
         selected_ordinal=selected_ordinal,
+    )
+
+
+def _validate_reflectance_limit(value: object, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise OpticalValidationError(
+            f"{name} must be a finite real number in the inclusive range [0, 1]."
+        )
+    if isinstance(value, int):
+        if not 0 <= value <= 1:
+            raise OpticalValidationError(f"{name} must be in the inclusive range [0, 1].")
+        return float(value)
+    if not math.isfinite(value):
+        raise OpticalValidationError(
+            f"{name} must be a finite real number in the inclusive range [0, 1]."
+        )
+    if not 0.0 <= value <= 1.0:
+        raise OpticalValidationError(f"{name} must be in the inclusive range [0, 1].")
+    return value
+
+
+def screen_thickness_grid(
+    request: IndexedSweepInput,
+    *,
+    layer_a: object,
+    layer_b: object,
+    offset_a_nm: object,
+    offset_b_nm: object,
+    objective: object,
+    mean_r_limit: object,
+    peak_r_limit: object,
+) -> ThicknessGridScreening:
+    """Screen one joint grid against exact mean and peak reflectance ceilings."""
+    validated_mean_limit = _validate_reflectance_limit(mean_r_limit, "mean_r_limit")
+    validated_peak_limit = _validate_reflectance_limit(peak_r_limit, "peak_r_limit")
+    ranking = rank_thickness_grid(
+        request,
+        layer_a=layer_a,
+        layer_b=layer_b,
+        offset_a_nm=offset_a_nm,
+        offset_b_nm=offset_b_nm,
+        objective=objective,
+    )
+
+    screenings: list[ThicknessGridCandidateScreening] = []
+    for candidate in ranking.candidates:
+        failed: list[ScreeningCriterion] = []
+        if candidate.mean_reflectance > validated_mean_limit:
+            failed.append("mean-r")
+        if candidate.max_reflectance > validated_peak_limit:
+            failed.append("peak-r")
+        failed_criteria = tuple(failed)
+        screenings.append(
+            ThicknessGridCandidateScreening(
+                candidate=candidate,
+                mean_headroom=validated_mean_limit - candidate.mean_reflectance,
+                peak_headroom=validated_peak_limit - candidate.max_reflectance,
+                failed_criteria=failed_criteria,
+                qualifies=not failed_criteria,
+            )
+        )
+
+    qualifying = [screening for screening in screenings if screening.qualifies]
+    qualifying_ordinals = tuple(screening.ordinal for screening in qualifying)
+    if qualifying:
+        scores = [screening.candidate.score(ranking.objective) for screening in qualifying]
+        minimum_score, tied_indices, selected_index = _select_global_minimum(scores)
+        tied_ordinals = tuple(qualifying[index].ordinal for index in tied_indices)
+        selected_ordinal: int | None = qualifying[selected_index].ordinal
+    else:
+        minimum_score = None
+        tied_ordinals = ()
+        selected_ordinal = None
+
+    return ThicknessGridScreening(
+        layer_a=ranking.layer_a,
+        layer_b=ranking.layer_b,
+        nominal_thickness_a_nm=ranking.nominal_thickness_a_nm,
+        nominal_thickness_b_nm=ranking.nominal_thickness_b_nm,
+        offset_a_nm=ranking.offset_a_nm,
+        offset_b_nm=ranking.offset_b_nm,
+        objective=ranking.objective,
+        mean_r_limit=validated_mean_limit,
+        peak_r_limit=validated_peak_limit,
+        tie_tolerance=TIE_ABSOLUTE_TOLERANCE,
+        nominal=ranking.nominal,
+        candidates=tuple(screenings),
+        qualifying_ordinals=qualifying_ordinals,
+        minimum_qualifying_score=minimum_score,
+        tied_ordinals=tied_ordinals,
+        selected_ordinal=selected_ordinal,
+    )
+
+
+@dataclass(frozen=True)
+class ThicknessGridSamplingCandidateComparison:
+    """One ordinal's original/refined reflectance and eligibility comparison."""
+
+    ordinal: int
+    axis_a_ordinal: int
+    axis_b_ordinal: int
+    offset_a_nm: float
+    offset_b_nm: float
+    thickness_a_nm: float
+    thickness_b_nm: float
+    original_sample_count: int
+    refined_sample_count: int
+    original_mean_reflectance: float
+    refined_mean_reflectance: float
+    delta_mean_reflectance: float
+    original_max_reflectance: float
+    refined_max_reflectance: float
+    delta_max_reflectance: float
+    original_failed_criteria: tuple[ScreeningCriterion, ...]
+    refined_failed_criteria: tuple[ScreeningCriterion, ...]
+    original_qualifies: bool
+    refined_qualifies: bool
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "ordinal": self.ordinal,
+            "axis_a_ordinal": self.axis_a_ordinal,
+            "axis_b_ordinal": self.axis_b_ordinal,
+            "offset_a_nm": self.offset_a_nm,
+            "offset_b_nm": self.offset_b_nm,
+            "thickness_a_nm": self.thickness_a_nm,
+            "thickness_b_nm": self.thickness_b_nm,
+            "original_sample_count": self.original_sample_count,
+            "refined_sample_count": self.refined_sample_count,
+            "original_mean_reflectance": self.original_mean_reflectance,
+            "refined_mean_reflectance": self.refined_mean_reflectance,
+            "delta_mean_reflectance": self.delta_mean_reflectance,
+            "original_max_reflectance": self.original_max_reflectance,
+            "refined_max_reflectance": self.refined_max_reflectance,
+            "delta_max_reflectance": self.delta_max_reflectance,
+            "original_failed_criteria": list(self.original_failed_criteria),
+            "refined_failed_criteria": list(self.refined_failed_criteria),
+            "original_qualifies": self.original_qualifies,
+            "refined_qualifies": self.refined_qualifies,
+        }
+
+
+@dataclass(frozen=True)
+class ThicknessGridSamplingComparison:
+    """Two standalone screens plus ordinal-aligned sampling deltas."""
+
+    original: ThicknessGridScreening
+    refined: ThicknessGridScreening
+    candidates: tuple[ThicknessGridSamplingCandidateComparison, ...]
+    newly_qualifying_ordinals: tuple[int, ...]
+    newly_disqualified_ordinals: tuple[int, ...]
+
+    @property
+    def candidate_count(self) -> int:
+        return len(self.candidates)
+
+    @property
+    def total(self) -> int:
+        return len(self.candidates)
+
+    @property
+    def original_sample_count(self) -> int:
+        return self.original.nominal.sample_count
+
+    @property
+    def refined_sample_count(self) -> int:
+        return self.refined.nominal.sample_count
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "layer_a": self.original.layer_a,
+            "layer_b": self.original.layer_b,
+            "objective": self.original.objective,
+            "mean_r_limit": self.original.mean_r_limit,
+            "peak_r_limit": self.original.peak_r_limit,
+            "tie_tolerance": self.original.tie_tolerance,
+            "sampling_model": SAMPLING_MODEL,
+            "candidate_count": self.candidate_count,
+            "total": self.total,
+            "original_sample_count": self.original_sample_count,
+            "refined_sample_count": self.refined_sample_count,
+            "original_qualifying_ordinals": list(self.original.qualifying_ordinals),
+            "refined_qualifying_ordinals": list(self.refined.qualifying_ordinals),
+            "original_tied_ordinals": list(self.original.tied_ordinals),
+            "refined_tied_ordinals": list(self.refined.tied_ordinals),
+            "original_selected_ordinal": self.original.selected_ordinal,
+            "refined_selected_ordinal": self.refined.selected_ordinal,
+            "newly_qualifying_ordinals": list(self.newly_qualifying_ordinals),
+            "newly_disqualified_ordinals": list(self.newly_disqualified_ordinals),
+            "original": self.original.to_dict(),
+            "refined": self.refined.to_dict(),
+            "candidates": [candidate.to_dict() for candidate in self.candidates],
+        }
+
+
+def _require_strictly_increasing_axis(
+    axis: tuple[float, ...],
+    name: str,
+) -> None:
+    if any(left >= right for left, right in zip(axis, axis[1:], strict=False)):
+        raise OpticalValidationError(
+            f"{name} must be finite, strictly increasing, and duplicate-free."
+        )
+
+
+def _validate_nested_axis(
+    original: tuple[float, ...],
+    refined: tuple[float, ...],
+    name: str,
+) -> int:
+    if refined[0] != original[0] or refined[-1] != original[-1]:
+        raise OpticalValidationError(f"{name} must retain both original endpoints.")
+    refined_values = set(refined)
+    if any(value not in refined_values for value in original):
+        raise OpticalValidationError(f"{name} must retain every original sample.")
+    return len(refined) - len(original)
+
+
+def compare_grid_sampling(
+    request: IndexedSweepInput,
+    *,
+    layer_a: object,
+    layer_b: object,
+    offset_a_nm: object,
+    offset_b_nm: object,
+    objective: object,
+    mean_r_limit: object,
+    peak_r_limit: object,
+    refined_wavelength_nm: object,
+    refined_angle_deg: object,
+) -> ThicknessGridSamplingComparison:
+    """Compare one screen on the original and nested refined sampling grids."""
+    if not isinstance(request, IndexedSweepInput):
+        raise OpticalValidationError("request must be an IndexedSweepInput instance.")
+    validated_mean_limit = _validate_reflectance_limit(mean_r_limit, "mean_r_limit")
+    validated_peak_limit = _validate_reflectance_limit(peak_r_limit, "peak_r_limit")
+    validated_objective = _validate_objective(objective)
+    validated_layer_a = _validate_scenario_layer_index(request, layer_a)
+    validated_layer_b = _validate_scenario_layer_index(request, layer_b)
+    if validated_layer_a == validated_layer_b:
+        raise OpticalValidationError("layer_a and layer_b must be distinct.")
+    offsets_a = _validate_scenario_values(offset_a_nm, "offset_a_nm")
+    offsets_b = _validate_scenario_values(offset_b_nm, "offset_b_nm")
+    pair_count = len(offsets_a) * len(offsets_b)
+    if pair_count > MAX_SENSITIVITY_OFFSETS:
+        raise OpticalValidationError(
+            f"the comparison must contain at most {MAX_SENSITIVITY_OFFSETS} pairs, "
+            "counting duplicates."
+        )
+
+    _require_strictly_increasing_axis(request.wavelength_nm, "request.wavelength_nm")
+    _require_strictly_increasing_axis(request.angle_deg, "request.angle_deg")
+    refined_wavelengths = _validated_wavelengths(refined_wavelength_nm, MAX_ROWS)
+    refined_angles = _validated_angles(refined_angle_deg, MAX_ROWS)
+    _require_strictly_increasing_axis(
+        refined_wavelengths,
+        "refined_wavelength_nm",
+    )
+    _require_strictly_increasing_axis(refined_angles, "refined_angle_deg")
+    added_wavelengths = _validate_nested_axis(
+        request.wavelength_nm,
+        refined_wavelengths,
+        "refined_wavelength_nm",
+    )
+    added_angles = _validate_nested_axis(
+        request.angle_deg,
+        refined_angles,
+        "refined_angle_deg",
+    )
+    if added_wavelengths + added_angles < 1:
+        raise OpticalValidationError(
+            "the refined axes must add at least one sample across the two axes."
+        )
+
+    channels = 2 if request.polarization == "both" else 1
+    refined_rows = len(refined_wavelengths) * len(refined_angles) * channels
+    combined_rows = (pair_count + 1) * (request.row_count + refined_rows)
+    if combined_rows > MAX_ROWS:
+        raise OpticalValidationError(
+            f"the sampling comparison would evaluate {combined_rows} rows; the limit is {MAX_ROWS}."
+        )
+
+    sweep_layers = _validated_indexed_layers(request.to_sweep_layers())
+    _preflight_resolved_indices(request.wavelength_nm, sweep_layers)
+    _preflight_resolved_indices(refined_wavelengths, sweep_layers)
+    refined_request = replace(
+        request,
+        wavelength_nm=refined_wavelengths,
+        angle_deg=refined_angles,
+    )
+
+    original = screen_thickness_grid(
+        request,
+        layer_a=layer_a,
+        layer_b=layer_b,
+        offset_a_nm=offsets_a,
+        offset_b_nm=offsets_b,
+        objective=validated_objective,
+        mean_r_limit=validated_mean_limit,
+        peak_r_limit=validated_peak_limit,
+    )
+    refined = screen_thickness_grid(
+        refined_request,
+        layer_a=layer_a,
+        layer_b=layer_b,
+        offset_a_nm=offsets_a,
+        offset_b_nm=offsets_b,
+        objective=validated_objective,
+        mean_r_limit=validated_mean_limit,
+        peak_r_limit=validated_peak_limit,
+    )
+    if len(original.candidates) != len(refined.candidates):
+        raise OpticalValidationError(
+            "the sampling comparison produced inconsistent candidate counts."
+        )
+
+    comparisons: list[ThicknessGridSamplingCandidateComparison] = []
+    for left, right in zip(original.candidates, refined.candidates, strict=True):
+        if (
+            left.ordinal != right.ordinal
+            or left.offset_a_nm != right.offset_a_nm
+            or left.offset_b_nm != right.offset_b_nm
+            or left.thickness_a_nm != right.thickness_a_nm
+            or left.thickness_b_nm != right.thickness_b_nm
+        ):
+            raise OpticalValidationError(
+                "the sampling comparison produced inconsistent candidate ordinals."
+            )
+        comparisons.append(
+            ThicknessGridSamplingCandidateComparison(
+                ordinal=left.ordinal,
+                axis_a_ordinal=left.axis_a_ordinal,
+                axis_b_ordinal=left.axis_b_ordinal,
+                offset_a_nm=left.offset_a_nm,
+                offset_b_nm=left.offset_b_nm,
+                thickness_a_nm=left.thickness_a_nm,
+                thickness_b_nm=left.thickness_b_nm,
+                original_sample_count=left.sample_count,
+                refined_sample_count=right.sample_count,
+                original_mean_reflectance=left.mean_reflectance,
+                refined_mean_reflectance=right.mean_reflectance,
+                delta_mean_reflectance=(right.mean_reflectance - left.mean_reflectance),
+                original_max_reflectance=left.max_reflectance,
+                refined_max_reflectance=right.max_reflectance,
+                delta_max_reflectance=right.max_reflectance - left.max_reflectance,
+                original_failed_criteria=left.failed_criteria,
+                refined_failed_criteria=right.failed_criteria,
+                original_qualifies=left.qualifies,
+                refined_qualifies=right.qualifies,
+            )
+        )
+
+    original_qualifying = set(original.qualifying_ordinals)
+    refined_qualifying = set(refined.qualifying_ordinals)
+    return ThicknessGridSamplingComparison(
+        original=original,
+        refined=refined,
+        candidates=tuple(comparisons),
+        newly_qualifying_ordinals=tuple(sorted(refined_qualifying - original_qualifying)),
+        newly_disqualified_ordinals=tuple(sorted(original_qualifying - refined_qualifying)),
     )
