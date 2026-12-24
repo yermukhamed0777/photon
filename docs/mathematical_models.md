@@ -259,7 +259,45 @@ input validation. Absorption, evanescent waves, total internal reflection, and
 Jones/Mueller matrices are not included. The transmitted power is computed from
 the amplitude and admittance ratio, not as `1 - R`.
 
-## 8. Floating-point reporting
+## 8. Absorbing complex-index model
+
+The separate `photon.optics.thinfilm_absorbing` function models
+normal-incidence coherent stacks whose films may absorb. Indices are supplied
+explicitly as `N = n + i k` or as `(n, k)`, with finite `n > 0` and finite
+`k >= 0`. The incident medium remains a finite positive real index. The
+substrate may be real or complex in that same domain. Real `(n, d)` pairs and
+real-index tables are rejected; they are not upgraded to extinction.
+
+```text
+delta_j = 2 pi N_j d_j / lambda
+
+M_j = [[cos(delta_j),            -i sin(delta_j) / N_j],
+       [-i N_j sin(delta_j),     cos(delta_j)]]
+
+M = M_1 M_2 ... M_N
+
+B = M_00 + N_s M_01
+C = M_10 + N_s M_11
+
+r = (n_0 B - C) / (n_0 B + C)
+t = 2 n_0 / (n_0 B + C)
+R = |r|^2
+T = Re(N_s) / n_0 |t|^2
+A = Re(B conj(C)) / (n_0 |E_i|^2) - T
+```
+
+where `E_i = (n_0 B + C) / (2 n_0)`. `T` is the power crossing into the
+substrate. Absorption inside a semi-infinite substrate is not counted as film
+absorptance. `A` is not defined as `1 - R - T`. The three powers are checked
+for bounds and for `R + T + A = 1` within an absolute tolerance of `1e-9`
+before tiny binary64 excursions are clipped. That conservation rule applies
+only to this model.
+
+At `k = 0`, `R` and `T` recover the lossless normal-incidence result. A bare
+interface from `n_0 = 1` to `N_s = 1.5 + 0.1 i` has
+`R = 0.26/6.26`. These checks are numerical, not experimental.
+
+## 9. Floating-point reporting
 
 Library code returns binary64 values without rounding. JSON output stores those
 values. Documentation occasionally shows a shortened decimal; tests document

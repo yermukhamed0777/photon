@@ -6,8 +6,9 @@ The test suite is organized into three levels:
 
 - **Unit tests** check validation, layer/stack behavior, scalar arithmetic,
   spectral grids and interpolation, the energy relationship, the narrow
-  coherent thin-film models including oblique s/p propagation, material
-  provenance, and JSON parsing.
+  coherent thin-film models including oblique s/p propagation and the
+  separate absorbing complex-index model, material provenance, and JSON
+  parsing.
 - **Integration tests** run the CLI, the JSON file boundary, and the
   anti-reflection and angular-reflectance demos end to end, including the
   bounded `sweep` command through actual module subprocesses.
@@ -46,6 +47,11 @@ The suite covers:
   Fresnel comparison, independent two-layer and duplicate-layer recursion,
   critical/near-critical and buried-film rejection, invalid angles and
   polarization, and overflow with warnings as errors;
+- absorbing-model `k = 0` recovery of the lossless normal-incidence powers,
+  documented absorbing-interface and absorbing-slab references, independent
+  complex Fresnel recursion, `R + T + A = 1`, rejection of invalid `n`, `k`,
+  thickness, and wavelength, rejection of real `(n, d)` pairs and real-index
+  tables, and unchanged lossless rejection of complex indices;
 - anti-reflection demo import without side effects, demo execution in an empty
   scratch directory, explicit CSV output verified against the API, and
   refusal to overwrite an existing output path;
@@ -122,7 +128,8 @@ replace meaningful tolerances with tests that only assert rounded strings.
 The thin-film R/T checks compare against separate normal-incidence and oblique
 test-only Fresnel recursions, not only against `R + T = 1`. The lossless
 conservation tolerance is `1e-9` absolute; substantial deviations raise rather
-than being clipped.
+than being clipped. The absorbing model checks `R + T + A = 1` at `1e-9`
+absolute and compares documented analytical references at `1e-12`.
 
 The independent recursion, analytical limits, and the 480-case
 boundary-condition reference remain numerical checks. An optional `tmm`

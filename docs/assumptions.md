@@ -43,7 +43,7 @@
   ranges raise `OpticalValidationError`.
 - Absorption, complex refractive indices, oblique incidence, polarization
   algebra, material dispersion, and experimental uncertainty are not modelled
-  by the normal-incidence function.
+  by the lossless normal-incidence function.
 - The thin-film function is independent of the Phase 0 scalar stack and energy
   relationship. It is not integrated into their JSON or CLI.
 
@@ -65,6 +65,21 @@
   experimental uncertainty are not modelled.
 - The oblique function is independent of the scalar stack, JSON, and energy
   relationship.
+
+### Absorbing complex-index model
+
+- The separate absorbing function is normal-incidence only. Layers require
+  explicit `(n, k, d)` or complex `(n+ik, d)` values with `n > 0` and
+  `k >= 0`. Real `(n, d)` pairs and real-index tables are rejected.
+- The incident medium is lossless and real. The substrate may be real or
+  complex. `T` is the power crossing into the substrate. Film absorptance
+  `A` is computed from the Poynting flux. Conservation `R + T + A = 1` is
+  checked at `1e-9` for this model only.
+- `k = 0` recovers the lossless normal-incidence powers. The lossless
+  solvers themselves remain real-index APIs.
+- The model ships no published `n/k` data and is not experimental
+  validation. It is independent of the scalar stack, JSON, CLI, ranking,
+  and energy relationship.
 
 ### Bounded sweep orchestration
 
@@ -96,9 +111,11 @@
   256-layer/4096-row bounds, and the same ordered duplicate semantics as the
   constant-index sweep. It is separate from scalar stacks, energy calculations,
   and existing JSON.
-- Supplying a real refractive index alone does not model absorption; absorption
-  would require a separate complex-index model. Results are simulation outputs
-  only, with no photometric, electrical, or experimental validation claim.
+- Supplying a real refractive index alone does not model absorption. Indexed
+  sweeps still use the lossless solver and do not upgrade real-index tables
+  into extinction. Absorption requires the separate complex-index model and
+  explicit `n+ik` or `(n, k)` values. Results are simulation outputs only,
+  with no photometric, electrical, or experimental validation claim.
 - The `photon.indexed_sweep` JSON input is a versioned self-contained request,
   not a scalar-stack format. Loading and serialization preserve all original
   table knots, order, duplicate layers, uncertainties, and provenance; running
@@ -164,4 +181,6 @@ datasets. Do not describe the narrow thin-film model as a broadband AR design,
 an absorbing or evanescent/total-internal-reflection solver, a full
 polarization/Jones model, or an experimentally validated tool. Do not describe
 the normal-incidence function as an oblique solver, or the oblique function as
-complete polarization algebra.
+complete polarization algebra. Do not describe the absorbing model as
+experimental validation, a published optical-constant database, or an
+oblique/evanescent solver.

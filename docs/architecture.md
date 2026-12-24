@@ -28,7 +28,8 @@ without changing the basic layer vocabulary.
      |                 optics.spectral --------+          energy.luminance
      |                 optics.thinfilm           materials.schema
      |                 optics.oblique            sensitivity
-     |                 optics.sweep              ranking
+     |                 optics.absorbing          ranking
+     |                 optics.sweep
      |                 optics.indexed_sweep
   validation.checks                              materials.registry
 ```
@@ -49,6 +50,7 @@ verification or simulation path.
 | `optics.spectral` | Validated spectral grids, interpolation, spectral products |
 | `optics.thinfilm` | Narrow normal-incidence, lossless coherent thin-film model |
 | `optics.oblique` | Propagating scalar s/p oblique-incidence thin-film model |
+| `optics.absorbing` | Separate normal-incidence absorbing model with explicit `n+ik` or `(n, k)` |
 | `optics.sweep` | Bounded ordered wavelength/angle sweep helper and typed result |
 | `optics.indexed_sweep` | Bounded sweep with wavelength-resolved constant/table film indices |
 | `sensitivity` | One-film thickness sensitivity over indexed-sweep inputs |
@@ -110,19 +112,25 @@ errors add a path such as `$.stack.layers[2].transmittance`.
   cosines for active layers and the substrate, rejects critical and
   near-critical cases, and computes transmitted power from amplitude and
   admittance ratio before bounds/conservation checks.
+- The absorbing function is a separate complex-index API. It requires
+  explicit `n+ik` or `(n, k)`, rejects real-index tables and real `(n, d)`
+  pairs, computes `A` from the Poynting flux, and checks `R + T + A = 1`
+  within `1e-9` for that model only.
 
 ## 6. Extension points
 
 - **New optical model:** add a new explicit model function rather than changing
   the meaning of `SCALAR_MODEL_ID`. The current result object already carries a
   model identifier and assumptions.
-- **Thin-film model extension:** normal-incidence and propagating scalar s/p
-  solvers are deliberately narrow and remain separate APIs. Broader absorbing,
-  evanescent/total-internal-reflection, full polarization/Jones, or other
-  angular models need a new API decision. `tmm` remains outside the runtime
-  dependency set. An optional `[benchmark]` extra can compare the current
-  lossless real-index solvers with `tmm`; see ADR 0017. That cross-check
-  does not extend the solver domain.
+- **Thin-film model extension:** normal-incidence, propagating scalar s/p,
+  and absorbing complex-index solvers are deliberately narrow and remain
+  separate APIs. Broader evanescent/total-internal-reflection, full
+  polarization/Jones, or other angular models need a new API decision.
+  Real-index tables are not upgraded into absorption. `tmm` remains outside
+  the runtime dependency set. An optional `[benchmark]` extra can compare the
+  current lossless real-index solvers with `tmm`; see ADR 0017. That
+  cross-check does not extend the solver domain. The absorbing model is
+  recorded in ADR 0018.
 - **Polarization:** Jones/Mueller matrices must be a separate model with
   explicit complex field and stack-order conventions.
 - **Display presets:** add synthetic or properly sourced presets with provenance
@@ -140,11 +148,13 @@ errors add a path such as `$.stack.layers[2].transmittance`.
 
 Phase 0 does not include polarization algebra, radiometric units, emitter
 spectra, photometric weighting, an optical-constant database, a web app, or
-experimental calibration. Narrow Phase 1 thin-film solvers exist for normal
-incidence and propagating scalar s/p angles; they are separate from the scalar
-stack, JSON, and energy models and do not include absorption, complex indices,
-evanescent waves, total internal reflection, or Jones/Mueller matrices. They
-are not a complete Phase 1 implementation.
+experimental calibration. Narrow Phase 1 thin-film solvers exist for
+lossless normal incidence, propagating scalar s/p angles, and a separate
+normal-incidence absorbing complex-index model. They are separate from the
+scalar stack, JSON, and energy models. The lossless solvers do not include
+absorption or complex indices. None of these solvers includes evanescent
+waves, total internal reflection, or Jones/Mueller matrices. They are not a
+complete Phase 1 implementation.
 
 ## 8. Recorded decisions
 
@@ -165,3 +175,4 @@ are not a complete Phase 1 implementation.
 - [ADR 0015: screen joint film designs against reflectance ceilings](decisions/0015-reflectance-limit-grid-screening.md)
 - [ADR 0016: compare screening on two explicit sampling grids](decisions/0016-two-grid-sampling-comparison.md)
 - [ADR 0017: external thin-film comparison against tmm](decisions/0017-external-tmm-comparison.md)
+- [ADR 0018: absorbing films with an explicit complex-index model](decisions/0018-absorbing-complex-index-films.md)
