@@ -27,7 +27,9 @@ without changing the basic layer vocabulary.
   core.provenance         |                   |                |
      |                 optics.spectral --------+          energy.luminance
      |                 optics.thinfilm           materials.schema
-     |                 optics.oblique
+     |                 optics.oblique            sensitivity
+     |                 optics.sweep              ranking
+     |                 optics.indexed_sweep
   validation.checks                              materials.registry
 ```
 
@@ -49,6 +51,8 @@ verification or simulation path.
 | `optics.oblique` | Propagating scalar s/p oblique-incidence thin-film model |
 | `optics.sweep` | Bounded ordered wavelength/angle sweep helper and typed result |
 | `optics.indexed_sweep` | Bounded sweep with wavelength-resolved constant/table film indices |
+| `sensitivity` | One-film thickness sensitivity over indexed-sweep inputs |
+| `ranking` | Explicit-offset ranking, scenario ranking, joint grids, ceiling screening, and two-grid sampling comparison |
 | `materials.refractive_index` | Immutable real refractive-index tables and interpolation |
 | `displays.presets` | Illustrative synthetic LCD and external-filter stacks |
 | `energy.luminance` | Simplified equal-luminance optical-drive-power ratio |
@@ -57,7 +61,7 @@ verification or simulation path.
 | `validation.checks` | Finite, range, sequence, mapping, conservation checks |
 | `io.json_io` | Versioned JSON schema and strict parsers |
 | `io.indexed_sweep` | Versioned indexed-sweep input, strict loader, and serializer |
-| `cli` | `validate`, `simulate`, `compare`, `sweep`, `sweep-indexed`, JSON output and exit codes |
+| `cli` | `validate`, `simulate`, `compare`, `sweep`, `sweep-indexed`, `sensitivity`, `rank-thickness`, `rank-scenarios`, `rank-grid`, `screen-grid`, `compare-sampling`, JSON output and exit codes |
 
 ## 4. Data flow
 
@@ -150,3 +154,12 @@ are not a complete Phase 1 implementation.
 - [ADR 0005: narrow coherent thin-film model](decisions/0005-thin-film-model.md)
 - [ADR 0006: propagating oblique-incidence thin films](decisions/0006-oblique-incidence.md)
 - [ADR 0007: bounded thin-film sweep command](decisions/0007-bounded-thinfilm-sweep.md)
+- [ADR 0008: wavelength-dependent index tables and indexed sweep](decisions/0008-indexed-material-sweep.md)
+- [ADR 0009: versioned indexed-sweep input and CLI](decisions/0009-indexed-sweep-input-and-cli.md)
+- [ADR 0010: independent thin-film boundary-condition benchmark](decisions/0010-independent-thinfilm-benchmark.md)
+- [ADR 0011: one-film thickness sensitivity study](decisions/0011-one-film-thickness-sensitivity.md)
+- [ADR 0012: score and rank explicitly supplied thickness offsets](decisions/0012-rank-explicit-thickness-offsets.md)
+- [ADR 0013: rank candidates across explicit sampled thickness deviations](decisions/0013-sampled-thickness-scenarios.md)
+- [ADR 0014: joint two-film thickness grid comparison](decisions/0014-joint-two-film-thickness-grid.md)
+- [ADR 0015: screen joint film designs against reflectance ceilings](decisions/0015-reflectance-limit-grid-screening.md)
+- [ADR 0016: compare screening on two explicit sampling grids](decisions/0016-two-grid-sampling-comparison.md)

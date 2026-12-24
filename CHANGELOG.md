@@ -62,6 +62,10 @@ This increment is not a complete Phase 1 roadmap phase.
 
 ### Fixed
 
+- Public documentation now matches the live repository: the GitHub repo is
+  public, PyPI has an unrelated `photon` package, this project has no PyPI
+  release, GitHub Actions on `main` has passed for Python 3.10–3.14, and
+  `sweep-indexed` / `photon.indexed_sweep` exist.
 - Reflectance ceilings that cannot be represented as binary64 now raise
   `OpticalValidationError` before any grid solve, including huge positive or
   negative integers, instead of leaking a raw `OverflowError`; production
@@ -107,7 +111,9 @@ Initial Phase 0 development foundation.
 - No coherent thin-film, multiple-reflection, polarization, scattering, or
   photometric model.
 - No web interface or visualization.
-- Public package and trademark availability has not been checked.
+- The GitHub repository is public. PyPI already has an unrelated `photon`
+  package. This project has no PyPI release. Trademark availability has not
+  been independently verified.
 
 ### Fixed
 

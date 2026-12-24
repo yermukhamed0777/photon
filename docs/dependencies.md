@@ -47,6 +47,8 @@ confirm exact license texts and obligations before release.
 
 ## Names and publication
 
-The package name `photon` is provisional. Public package-index and trademark
-availability has not been checked. Nothing in this repository has been
-published or pushed.
+The package name `photon` is provisional. The GitHub repository
+[yermukhamed0777/photon](https://github.com/yermukhamed0777/photon) is public.
+PyPI already has an unrelated `photon` package (version 1.1.9, an OSINT
+crawler). This project has no PyPI release. Trademark availability has not
+been independently verified.

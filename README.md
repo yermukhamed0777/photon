@@ -588,7 +588,9 @@ rows, and delegates to the existing lossless propagating s/p solver. Its result
 records resolved indices, interpolation indicators, table provenance, units,
 and assumptions separately from the constant-index sweep result. Supplying a
 real index alone does not model absorption; extinction would require a separate
-complex-index model. No CLI or JSON schema was added for this helper.
+complex-index model. The `sweep-indexed` command and the versioned
+`photon.indexed_sweep` JSON schema expose this helper; see
+[ADR 0009](docs/decisions/0009-indexed-sweep-input-and-cli.md).
 
 Run the synthetic table-versus-constant comparison:
 

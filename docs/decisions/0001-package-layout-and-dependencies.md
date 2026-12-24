@@ -49,5 +49,6 @@ the repository root.
 
 ## Limitations
 
-The package name is provisional and has not been checked for public registry or
-trademark availability. No publication has occurred.
+The package name is provisional. The GitHub repository is public. PyPI already
+has an unrelated `photon` package. This project has no PyPI release. Trademark
+availability has not been independently verified.
