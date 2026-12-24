@@ -79,7 +79,12 @@ python -m venv .venv
 
 On other systems, activate the virtual environment with the usual shell
 command. The development extra installs the tests, coverage, lint, type-check,
-and build tools.
+and build tools. The optional `benchmark` extra installs `tmm` for the
+external thin-film numerical cross-check:
+
+```powershell
+.\.venv\Scripts\python -m pip install -e ".[dev,benchmark]"
+```
 
 ## Fresh-checkout quick starts
 
@@ -198,8 +203,26 @@ From `photon/`, run the fixed 480-case report with the workspace interpreter:
 The report requires all 480 cases and absolute power/conservation differences
 at most `1e-9`; a wrong transmittance is not hidden even when reflectance
 matches. Analytical and zero-degree normal-incidence controls are reported
-separately. This is numerical cross-checking, not experimental validation or a
-`tmm` comparison.
+separately. This is numerical cross-checking, not experimental validation.
+
+## External `tmm` numerical cross-check
+
+An optional repository-only comparison against the established `tmm` package
+is available after installing the `benchmark` extra. It is not a runtime
+dependency and is not a CLI command.
+
+```powershell
+.\.venv\Scripts\python -m pip install -e ".[benchmark]"
+& .\.venv\Scripts\python.exe -B -m benchmarks.tmm_comparison
+```
+
+The fixed lossless real-index matrix covers normal incidence, oblique s and p,
+a quarter-wave coating and quarter-wave stack, and the existing 18-row
+`sweep_thinfilm` acceptance case. Reflectance and transmittance are compared
+independently with an absolute tolerance of `1e-12`. Tests that need `tmm`
+skip cleanly when the extra is not installed. This is a numerical cross-check,
+not experimental validation. See
+[ADR 0017](docs/decisions/0017-external-tmm-comparison.md).
 
 ## One-film thickness sensitivity
 
@@ -602,8 +625,9 @@ It prints 20 paired rows for a 100 nm film between `n=1.0` and `n=1.5` at 450,
 500, 550, 600, and 650 nm, 0 and 45 degrees, both channels, with delta R defined
 as table minus constant. All four 550 nm differences are zero here and the
 largest off-center difference is `0.0176228`. The table is a synthetic local
-definition, not measured data or a material recommendation. `tmm` is not
-installed in the local environment, so no external solver comparison is claimed.
+definition, not measured data or a material recommendation. The optional
+`tmm` comparison in ADR 0017 covers constant real-index solvers; it does not
+validate this synthetic index table and is not experimental validation.
 See [ADR 0008](docs/decisions/0008-indexed-material-sweep.md).
 
 ## Repository layout

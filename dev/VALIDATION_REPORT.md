@@ -28,5 +28,12 @@ The public GitHub Actions workflow targets Python 3.10–3.14. CI on `main` at
 3.10–3.14 and the wheel job:
 https://github.com/yermukhamed0777/photon/actions/runs/50453107758.
 The Python 3.12 job recorded 842 passed tests and 92.08% coverage. The local
-replay above used Windows CPython 3.14.6. No external `tmm` comparison or
-physical validation is claimed.
+replay above used Windows CPython 3.14.6. That W–Z replay did not include an
+external `tmm` comparison. No physical validation is claimed.
+
+A later increment adds an optional `[benchmark]` extra. On Linux CPython
+3.12.3 with `tmm` 0.2.0, the fixed 60-case lossless real-index matrix in
+ADR 0017 agreed with Photon within `1e-12` absolute on both R and T. Maximum
+absolute differences were `3.3306690738754696e-16` for reflectance and
+`1.1102230246251565e-15` for transmittance. This is a numerical cross-check,
+not experimental validation.
