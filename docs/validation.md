@@ -141,8 +141,9 @@ For a release-style check:
    tree.
 5. Optionally install the development extra separately and run the test suite.
 
-The Phase 0 local record records what was actually executed. GitHub Actions
-configuration is not evidence that a remote workflow passed until it has run.
+The local validation record records what was executed on that machine. GitHub
+Actions on `main` has run and passed for Python 3.10–3.14:
+https://github.com/yermukhamed0777/photon/actions/runs/50453107758.
 
 ## 6. Physical validation status
 

@@ -15,8 +15,9 @@ limitations and reproducible behavior matter more than the number of features.
 
 ## Development setup
 
-Python 3.10 or newer is required. Only Python 3.14.6 was locally verified for
-this phase; other versions are configured in CI but require an actual run.
+Python 3.10 or newer is required. Local validation used Windows CPython 3.14.6.
+GitHub Actions on `main` has run and passed for Python 3.10–3.14
+([CI run 50453107758](https://github.com/yermukhamed0777/photon/actions/runs/50453107758)).
 
 ```powershell
 python -m venv .venv

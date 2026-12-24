@@ -49,7 +49,9 @@ film indices, sample/interpolation indicators, table provenance, units, and
 assumptions; it never describes variable-index inputs as a constant-index
 result. It remains a lossless, nonmagnetic, real-index, propagating-wave
 simulation. Supplying real `n` alone does not model absorption; extinction would
-require a separate complex-index model. No CLI or JSON schema is added.
+require a separate complex-index model. This increment added no CLI or JSON
+schema. [ADR 0009](0009-indexed-sweep-input-and-cli.md) later added the
+versioned `photon.indexed_sweep` input and the `photon sweep-indexed` command.
 
 ## Verification
 

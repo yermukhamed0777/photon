@@ -23,6 +23,10 @@ a nested grid's sampled maximum cannot decrease beyond numerical roundoff.
 This is not convergence, continuous-band, certification, yield, photometric,
 or electrical-savings proof.
 
-The public GitHub Actions workflow targets Python 3.10–3.14; it has not run
-against this W–Z candidate. Only Windows CPython 3.14.6 was exercised locally.
-No external `tmm` comparison or physical validation is claimed.
+The public GitHub Actions workflow targets Python 3.10–3.14. CI on `main` at
+`b8d48521912fa560f6b3157853b1ced0c54513ce` ran and passed for Python
+3.10–3.14 and the wheel job:
+https://github.com/yermukhamed0777/photon/actions/runs/50453107758.
+The Python 3.12 job recorded 842 passed tests and 92.08% coverage. The local
+replay above used Windows CPython 3.14.6. No external `tmm` comparison or
+physical validation is claimed.
