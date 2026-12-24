@@ -22,9 +22,10 @@ comparison example, a bounded terminal sweep, immutable wavelength-dependent
 real-index tables, an indexed material sweep, and a versioned JSON-driven
 indexed-sweep CLI experiment. The full scope below remains open.
 
-- Revisit evaluation of established thin-film libraries such as `tmm` before
-  extending the narrow solver. `tmm` was not available during the current
-  increment.
+- An optional `[benchmark]` extra now records a lossless real-index numerical
+  cross-check against `tmm` (ADR 0017). That comparison is not experimental
+  validation and does not add `tmm` as a runtime dependency. Broader solver
+  extensions still need their own domain and comparison decisions.
 - Extend angle/polarization coverage beyond the current propagating real-index
   scalar s/p solver, with explicit wavelength, angle, and polarization inputs.
 - Introduce Jones/Mueller matrix models where physically appropriate.

@@ -59,6 +59,13 @@ This increment is not a complete Phase 1 roadmap phase.
   CLI that reuse two standalone screens, preserve candidate ordinals and exact
   limits, report signed mean/peak deltas plus newly qualifying/disqualified
   lists, and preflight nested axes, table domains, pair and combined work bounds.
+- An optional `[benchmark]` extra and repository-only `tmm` comparison of a
+  fixed lossless real-index matrix: normal incidence, oblique s and p, a
+  quarter-wave coating and quarter-wave stack, and the existing 18-row sweep
+  case. Reflectance and transmittance are compared independently at `1e-12`
+  absolute. Tests skip when the extra is absent. This is a numerical
+  cross-check, not experimental validation, and it does not add a CLI command
+  or a runtime dependency.
 
 ### Fixed
 

@@ -8,7 +8,17 @@
 
 NumPy is the only runtime dependency. The narrow thin-film model uses NumPy for
 its characteristic-matrix arithmetic. No SciPy, `tmm`, other optical library,
-web framework, AI provider SDK, or database is required or added.
+web framework, AI provider SDK, or database is required at runtime.
+
+## Optional benchmark extra
+
+| Dependency | Role | License |
+|---|---|---|
+| `tmm` | Optional external thin-film numerical cross-check | MIT |
+
+`tmm` is installed only through `photon[benchmark]`. It is not imported by the
+Photon runtime package, is not required by the default `dev` extra, and is
+not a production solver. The comparison is documented in ADR 0017.
 
 ## Development dependencies
 

@@ -211,9 +211,11 @@ clipped. A substantial violation of bounds or conservation raises
 The model guards phase computation, trigonometric terms, characteristic-matrix
 products, boundary fields, amplitudes, and division. Nonfinite or unsupported
 numerical ranges raise `OpticalValidationError` rather than returning NaN or
-issuing a warning. `tmm` was not installed in the validation environment and is
-not a dependency; tests use independent Fresnel reflection recursion and
-analytical limits. A quarter-wave reflection minimum near 550 nm is a narrow
+issuing a warning. `tmm` is not a runtime dependency. Tests use independent
+Fresnel reflection recursion and analytical limits, and an optional
+`photon[benchmark]` extra can cross-check a fixed lossless real-index matrix
+against `tmm` as recorded in ADR 0017. That comparison is numerical, not
+experimental. A quarter-wave reflection minimum near 550 nm is a narrow
 numerical result, not a broadband anti-reflection design or an experimental
 claim.
 

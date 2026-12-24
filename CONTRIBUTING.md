@@ -25,6 +25,10 @@ python -m venv .venv
 .\.venv\Scripts\python -m pip install -e ".[dev]"
 ```
 
+To run the optional external `tmm` comparison, install the benchmark extra as
+well: `python -m pip install -e ".[dev,benchmark]"`. Default test runs skip
+that comparison when `tmm` is absent.
+
 ## Before changing code
 
 1. Describe the behavior you expect and how it will be checked.

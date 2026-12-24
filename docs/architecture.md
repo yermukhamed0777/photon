@@ -119,9 +119,10 @@ errors add a path such as `$.stack.layers[2].transmittance`.
 - **Thin-film model extension:** normal-incidence and propagating scalar s/p
   solvers are deliberately narrow and remain separate APIs. Broader absorbing,
   evanescent/total-internal-reflection, full polarization/Jones, or other
-  angular models need a new API decision; re-evaluate established libraries
-  such as `tmm` before extending them. `tmm` was not available during the
-  current increment and is not a dependency.
+  angular models need a new API decision. `tmm` remains outside the runtime
+  dependency set. An optional `[benchmark]` extra can compare the current
+  lossless real-index solvers with `tmm`; see ADR 0017. That cross-check
+  does not extend the solver domain.
 - **Polarization:** Jones/Mueller matrices must be a separate model with
   explicit complex field and stack-order conventions.
 - **Display presets:** add synthetic or properly sourced presets with provenance
@@ -163,3 +164,4 @@ are not a complete Phase 1 implementation.
 - [ADR 0014: joint two-film thickness grid comparison](decisions/0014-joint-two-film-thickness-grid.md)
 - [ADR 0015: screen joint film designs against reflectance ceilings](decisions/0015-reflectance-limit-grid-screening.md)
 - [ADR 0016: compare screening on two explicit sampling grids](decisions/0016-two-grid-sampling-comparison.md)
+- [ADR 0017: external thin-film comparison against tmm](decisions/0017-external-tmm-comparison.md)

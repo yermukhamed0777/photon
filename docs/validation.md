@@ -71,6 +71,11 @@ The suite covers:
   fixed 480-case s/p comparison, analytical controls, zero-degree
   normal-incidence controls, conservation residual diagnostics, and an
   intentional wrong-T runner failure;
+- an optional external `tmm` numerical cross-check of a fixed lossless
+  real-index matrix covering normal incidence, oblique s and p, a
+  quarter-wave coating and quarter-wave stack, and the existing 18-row
+  sweep case, with independent R and T comparisons at `1e-12` absolute and
+  a clean skip when the `[benchmark]` extra is not installed;
 - one-film thickness-sensitivity preflight/no-solve tests, 64-offset and
   4096-row limits, repeated-offset/tie behavior, two-layer isolation, directly
   compared selected 550 nm cases, and the additive `sensitivity` CLI example.
@@ -119,9 +124,12 @@ test-only Fresnel recursions, not only against `R + T = 1`. The lossless
 conservation tolerance is `1e-9` absolute; substantial deviations raise rather
 than being clipped.
 
-`tmm` was not installed in the validation environment, so no external `tmm`
-comparison is claimed. The independent recursion and analytical limits are
-the numerical reference for this increment.
+The independent recursion, analytical limits, and the 480-case
+boundary-condition reference remain numerical checks. An optional `tmm`
+comparison is recorded in
+[ADR 0017](decisions/0017-external-tmm-comparison.md). It is a numerical
+cross-check of the lossless real-index solvers, not experimental validation.
+Default test runs skip that comparison when `tmm` is not installed.
 
 ## 4. Coverage
 

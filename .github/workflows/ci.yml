@@ -35,6 +35,22 @@ jobs:
       - name: Tests with coverage
         run: python -m pytest
 
+  tmm-benchmark:
+    name: tmm comparison extra
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install package, development tools, and tmm extra
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,benchmark]"
+      - name: Tests with coverage, including the tmm cross-check
+        run: python -m pytest
+
   build:
     name: Build and install wheel
     runs-on: ubuntu-latest
