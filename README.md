@@ -5,8 +5,9 @@ It is intended for learning, reproducible numerical experiments, and building
 more capable optical models over time.
 
 **Status:** Phase 0 development foundation (`0.1.0.dev0`) plus an in-progress
-Phase 1 thin-film, oblique s/p, and indexed-material increments. This is not a production display
-design tool and has not been experimentally validated.
+Phase 1 thin-film, oblique s/p, indexed-material, and absorbing-film
+increments. This is not a production display design tool and has not been
+experimentally validated.
 
 ## What Phase 0 provides
 
@@ -54,6 +55,12 @@ A separate `thinfilm_oblique` function adds propagating s and p scalar channels
 at an angle from the surface normal. It is confined to real, lossless,
 nonmagnetic layers; it excludes absorption, evanescent waves, total internal
 reflection, and polarization algebra.
+
+A separate `thinfilm_absorbing` function adds normal-incidence coherent
+calculations for films with an explicit complex index `n + ik` or an explicit
+`(n, k)` pair. Real-index tables are not upgraded into absorption. The
+lossless solvers keep their real-index contracts. This absorbing model is
+not experimental validation and ships no published `n/k` data.
 
 The LCD coefficients are illustrative synthetic assumptions. They are not
 universal industry values and were not measured for this project. A passing
@@ -582,6 +589,46 @@ internal reflection, Jones/Mueller matrices, photometry, and scalar-stack or
 energy integration. See [ADR 0006](docs/decisions/0006-oblique-incidence.md) for
 the equations and numerical policy.
 
+### Absorbing complex-index model
+
+`photon.optics.thinfilm_absorbing` is a separate normal-incidence model for
+films whose extinction is supplied explicitly. It does not change
+`thinfilm_interference` or `thinfilm_oblique`.
+
+```python
+from photon.optics import thinfilm_absorbing
+
+R, T, A = thinfilm_absorbing(
+    550.0,
+    [(1.5, 0.1, 100.0)],
+    n_incident=1.0,
+    n_substrate=1.5,
+)
+print(R, T, A)
+```
+
+Input contract:
+
+- `wavelength_nm` is a finite, positive wavelength in nanometres.
+- `layers` is an ordered iterable of `(n, k, d)` triples or complex
+  `(n+ik, d)` pairs. Real `(n, d)` pairs and real-index tables are rejected.
+  `n` is finite and positive, `k` is finite and nonnegative, and `d` is a
+  finite nonnegative thickness in nanometres. `k = 0` is the lossless limit
+  of this model; it does not change the lossless solvers.
+- `n_incident` is a finite, positive real index. `n_substrate` may be real
+  or complex `n+ik` with the same `(n, k)` domain.
+- The return value is `(R, T, A)`. `T` is the power crossing into the
+  substrate. Film absorptance `A` is computed from the Poynting flux, not as
+  `1 - R - T`. Conservation `R + T + A = 1` is checked within an absolute
+  tolerance of `1e-9` for this model only.
+
+A documented synthetic slab at 550 nm with film `1.5+0.1j` and thickness
+100 nm between air and glass `n = 1.5` has
+`R ≈ 0.0413897889634616`, `T ≈ 0.7685174553764285`, and
+`A ≈ 0.190092755660110`. A bare interface from air to substrate `1.5+0.1j`
+has `R = 0.26/6.26`. These are analytical model values, not measurements.
+See [ADR 0018](docs/decisions/0018-absorbing-complex-index-films.md).
+
 Run the synthetic angular comparison:
 
 ```powershell
@@ -610,9 +657,11 @@ requested wavelength, preflights all tables, shares the resolution across angle
 rows, and delegates to the existing lossless propagating s/p solver. Its result
 records resolved indices, interpolation indicators, table provenance, units,
 and assumptions separately from the constant-index sweep result. Supplying a
-real index alone does not model absorption; extinction would require a separate
-complex-index model. The `sweep-indexed` command and the versioned
-`photon.indexed_sweep` JSON schema expose this helper; see
+real index alone does not model absorption. Indexed sweeps still call the
+lossless solver and do not upgrade real-index tables into extinction. The
+separate absorbing model requires explicit `n+ik` or `(n, k)` values. The
+`sweep-indexed` command and the versioned `photon.indexed_sweep` JSON schema
+expose this helper; see
 [ADR 0009](docs/decisions/0009-indexed-sweep-input-and-cli.md).
 
 Run the synthetic table-versus-constant comparison:

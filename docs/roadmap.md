@@ -19,13 +19,18 @@ below are planned boundaries, not commitments that all items will be built.
 normal-incidence and propagating scalar s/p thin-film models with explicit
 numerical guards, independent Fresnel checks, and a synthetic angular
 comparison example, a bounded terminal sweep, immutable wavelength-dependent
-real-index tables, an indexed material sweep, and a versioned JSON-driven
-indexed-sweep CLI experiment. The full scope below remains open.
+real-index tables, an indexed material sweep, a versioned JSON-driven
+indexed-sweep CLI experiment, and a separate normal-incidence absorbing
+model that requires explicit `n+ik` or `(n, k)`. Real-index tables are not
+upgraded into absorption. The full scope below remains open.
 
 - An optional `[benchmark]` extra now records a lossless real-index numerical
   cross-check against `tmm` (ADR 0017). That comparison is not experimental
   validation and does not add `tmm` as a runtime dependency. Broader solver
   extensions still need their own domain and comparison decisions.
+- A separate absorbing-film model now accepts explicit complex indices at
+  normal incidence (ADR 0018). It is not experimental validation, not a
+  published `n/k` dataset, and not an extension of the lossless solvers.
 - Extend angle/polarization coverage beyond the current propagating real-index
   scalar s/p solver, with explicit wavelength, angle, and polarization inputs.
 - Introduce Jones/Mueller matrix models where physically appropriate.

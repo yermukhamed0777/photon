@@ -1,5 +1,6 @@
 """Scalar and spectral optics."""
 
+from photon.optics.absorbing import thinfilm_absorbing
 from photon.optics.indexed_sweep import (
     IndexedThinFilmLayer,
     IndexedThinFilmSweepResult,
@@ -43,6 +44,7 @@ __all__ = [
     "scalar_transmission",
     "sweep_thinfilm",
     "sweep_indexed_thinfilm",
+    "thinfilm_absorbing",
     "thinfilm_interference",
     "thinfilm_oblique",
 ]

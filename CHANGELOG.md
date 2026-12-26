@@ -66,6 +66,12 @@ This increment is not a complete Phase 1 roadmap phase.
   absolute. Tests skip when the extra is absent. This is a numerical
   cross-check, not experimental validation, and it does not add a CLI command
   or a runtime dependency.
+- A separate `thinfilm_absorbing` model for normal-incidence films with
+  explicit `n+ik` or `(n, k)`. The function returns `(R, T, A)`, checks
+  `R + T + A = 1` at `1e-9`, recovers the lossless solver at `k = 0`, and
+  rejects real-index tables rather than upgrading them to absorption. No CLI
+  command, ranking command, or published `n/k` dataset is added. This is not
+  experimental validation.
 
 ### Fixed
 
