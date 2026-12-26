@@ -13,8 +13,8 @@ from photon.io.json_io import (
     _provenance_from_dict,
     _require_keys,
     _require_object,
-    _strict_json_loads,
     _string,
+    strict_json_loads,
 )
 from photon.materials.refractive_index import RefractiveIndexTable
 from photon.optics.indexed_sweep import (
@@ -330,7 +330,7 @@ def indexed_sweep_from_dict(payload: object) -> IndexedSweepInput:
 
 def indexed_sweep_from_json(text: str) -> IndexedSweepInput:
     """Parse an indexed-sweep input from strict JSON text."""
-    return indexed_sweep_from_dict(_strict_json_loads(text))
+    return indexed_sweep_from_dict(strict_json_loads(text))
 
 
 def load_indexed_sweep_file(
