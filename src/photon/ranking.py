@@ -17,11 +17,18 @@ from typing import Literal, cast
 from photon.core.exceptions import OpticalValidationError
 from photon.io.indexed_sweep import IndexedSweepInput
 from photon.optics.indexed_sweep import (
+    MAX_UNCERTAINTY_CASES,
+    UNCERTAINTY_ASSUMPTIONS,
+    UNCERTAINTY_PROPAGATION_METHOD,
     IndexedThinFilmSweepResult,
     IndexedThinFilmSweepRow,
+    IndexedThinFilmUncertaintyResult,
+    IndexedThinFilmUncertaintyRow,
     _preflight_resolved_indices,
+    _preflight_uncertainty_indices,
     _validated_indexed_layers,
     sweep_indexed_thinfilm,
+    sweep_indexed_thinfilm_uncertainty,
 )
 from photon.optics.sweep import (
     MAX_ROWS,
@@ -39,6 +46,7 @@ from photon.validation.checks import require_finite
 RANKING_OBJECTIVES = ("mean-r", "max-r")
 SCREENING_CRITERIA = ("mean-r", "peak-r")
 TIE_ABSOLUTE_TOLERANCE = 1e-12
+MAX_ROBUST_UNCERTAINTY_CASES = MAX_UNCERTAINTY_CASES * 4
 SAMPLING_MODEL = (
     "sampled grid: every requested wavelength/angle/channel row has equal weight, "
     "including repeated samples; no spectral weighting or illumination distribution is assumed"
@@ -71,6 +79,10 @@ __all__ = [
     "ThicknessGridSamplingComparison",
     "ThicknessGridScreening",
     "ThicknessRanking",
+    "MAX_ROBUST_UNCERTAINTY_CASES",
+    "RobustThicknessCandidateScreening",
+    "RobustThicknessGridScreening",
+    "robust_screen_thickness_grid",
     "rank_thickness_grid",
     "compare_grid_sampling",
     "rank_scenario_candidates",
@@ -1371,4 +1383,301 @@ def compare_grid_sampling(
         candidates=tuple(comparisons),
         newly_qualifying_ordinals=tuple(sorted(refined_qualifying - original_qualifying)),
         newly_disqualified_ordinals=tuple(sorted(original_qualifying - refined_qualifying)),
+    )
+
+
+def _score_uncertainty_rows(
+    rows: tuple[IndexedThinFilmUncertaintyRow, ...],
+) -> tuple[float, float, float, float, _WorstCaseSample]:
+    """Return nominal mean/peak, upper-bound mean/peak, and worst-upper sample."""
+    nominal_values: list[float] = []
+    upper_values: list[float] = []
+    maximum_upper = -math.inf
+    worst: _WorstCaseSample | None = None
+    for sample_index, row in enumerate(rows):
+        nominal = row.reflectance
+        upper = row.reflectance_upper
+        if not (math.isfinite(nominal) and math.isfinite(upper)):
+            raise OpticalValidationError("the robust grid study produced a nonfinite score.")
+        nominal_values.append(nominal)
+        upper_values.append(upper)
+        if upper > maximum_upper:
+            maximum_upper = upper
+            worst = _WorstCaseSample(
+                sample_index=sample_index,
+                wavelength_nm=row.wavelength_nm,
+                angle_deg=row.angle_deg,
+                polarization=row.polarization,
+            )
+    if worst is None:
+        raise OpticalValidationError("the robust grid study produced no sweep rows.")
+    nominal_mean = math.fsum(nominal_values) / len(nominal_values)
+    upper_mean = math.fsum(upper_values) / len(upper_values)
+    nominal_max = max(nominal_values)
+    if not all(
+        math.isfinite(value) for value in (nominal_mean, upper_mean, nominal_max, maximum_upper)
+    ):
+        raise OpticalValidationError("the robust grid study produced a nonfinite score.")
+    return nominal_mean, nominal_max, upper_mean, maximum_upper, worst
+
+
+def _run_indexed_sweep_uncertainty(
+    request: IndexedSweepInput,
+) -> IndexedThinFilmUncertaintyResult:
+    return sweep_indexed_thinfilm_uncertainty(
+        request.wavelength_nm,
+        request.angle_deg,
+        request.to_sweep_layers(),
+        polarization=request.polarization,
+        n_incident=request.n_incident,
+        n_substrate=request.n_substrate,
+    )
+
+
+@dataclass(frozen=True)
+class RobustThicknessCandidateScreening:
+    """One candidate screened against reflectance ceilings on upper-bound R."""
+
+    ordinal: int
+    axis_a_ordinal: int
+    axis_b_ordinal: int
+    offset_a_nm: float
+    offset_b_nm: float
+    thickness_a_nm: float
+    thickness_b_nm: float
+    sample_count: int
+    mean_reflectance: float
+    max_reflectance: float
+    mean_upper_reflectance: float
+    peak_upper_reflectance: float
+    mean_headroom: float
+    peak_headroom: float
+    failed_criteria: tuple[ScreeningCriterion, ...]
+    qualifies: bool
+    worst_upper_case: _WorstCaseSample
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "ordinal": self.ordinal,
+            "axis_a_ordinal": self.axis_a_ordinal,
+            "axis_b_ordinal": self.axis_b_ordinal,
+            "offset_a_nm": self.offset_a_nm,
+            "offset_b_nm": self.offset_b_nm,
+            "thickness_a_nm": self.thickness_a_nm,
+            "thickness_b_nm": self.thickness_b_nm,
+            "sample_count": self.sample_count,
+            "mean_reflectance": self.mean_reflectance,
+            "max_reflectance": self.max_reflectance,
+            "mean_upper_reflectance": self.mean_upper_reflectance,
+            "peak_upper_reflectance": self.peak_upper_reflectance,
+            "mean_headroom": self.mean_headroom,
+            "peak_headroom": self.peak_headroom,
+            "failed_criteria": list(self.failed_criteria),
+            "qualifies": self.qualifies,
+            "worst_upper_case": self.worst_upper_case.to_dict(),
+        }
+
+
+@dataclass(frozen=True)
+class RobustThicknessGridScreening:
+    """Stable result of uncertainty-aware thickness-grid screening."""
+
+    layer_a: int
+    layer_b: int
+    nominal_thickness_a_nm: float
+    nominal_thickness_b_nm: float
+    offset_a_nm: tuple[float, ...]
+    offset_b_nm: tuple[float, ...]
+    objective: RankingObjective
+    mean_r_limit: float
+    peak_r_limit: float
+    tie_tolerance: float
+    perturbation_case_count: int
+    nominal: NominalScore
+    candidates: tuple[RobustThicknessCandidateScreening, ...]
+    qualifying_ordinals: tuple[int, ...]
+    minimum_qualifying_score: float | None
+    tied_ordinals: tuple[int, ...]
+    selected_ordinal: int | None
+
+    @property
+    def propagation_method(self) -> str:
+        return UNCERTAINTY_PROPAGATION_METHOD
+
+    @property
+    def assumptions(self) -> tuple[str, ...]:
+        return UNCERTAINTY_ASSUMPTIONS
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "propagation_method": UNCERTAINTY_PROPAGATION_METHOD,
+            "assumptions": list(UNCERTAINTY_ASSUMPTIONS),
+            "sampling_model": SAMPLING_MODEL,
+            "layer_a": self.layer_a,
+            "layer_b": self.layer_b,
+            "nominal_thickness_a_nm": self.nominal_thickness_a_nm,
+            "nominal_thickness_b_nm": self.nominal_thickness_b_nm,
+            "offset_a_nm": list(self.offset_a_nm),
+            "offset_b_nm": list(self.offset_b_nm),
+            "objective": self.objective,
+            "mean_r_limit": self.mean_r_limit,
+            "peak_r_limit": self.peak_r_limit,
+            "tie_tolerance": self.tie_tolerance,
+            "perturbation_case_count": self.perturbation_case_count,
+            "nominal": self.nominal.to_dict(),
+            "candidates": [candidate.to_dict() for candidate in self.candidates],
+            "qualifying_ordinals": list(self.qualifying_ordinals),
+            "minimum_qualifying_score": self.minimum_qualifying_score,
+            "tied_ordinals": list(self.tied_ordinals),
+            "selected_ordinal": self.selected_ordinal,
+        }
+
+
+def robust_screen_thickness_grid(
+    request: IndexedSweepInput,
+    *,
+    layer_a: object,
+    layer_b: object,
+    offset_a_nm: object,
+    offset_b_nm: object,
+    objective: object,
+    mean_r_limit: object,
+    peak_r_limit: object,
+) -> RobustThicknessGridScreening:
+    """Screen one joint grid against ceilings on upper-bound reflectance.
+
+    Uses the same deterministic one-at-a-time index-uncertainty propagation as
+    :func:`photon.optics.indexed_sweep.sweep_indexed_thinfilm_uncertainty`. For
+    every candidate, upper-bound mean and peak reflectance are the equal-weight
+    mean and maximum of ``min(1, R + delta_R)`` over the sampled grid; ceilings
+    are enforced with exact ``<=`` eligibility and qualifying-only ties.
+
+    This is a deterministic sensitivity screen over the supplied index
+    uncertainties and sampled grid, not a statistical confidence bound,
+    manufacturing yield, continuous-band certification, or experimental
+    validation. See ADR 0018.
+    """
+    validated_mean_limit = _validate_reflectance_limit(mean_r_limit, "mean_r_limit")
+    validated_peak_limit = _validate_reflectance_limit(peak_r_limit, "peak_r_limit")
+    ranking = rank_thickness_grid(
+        request,
+        layer_a=layer_a,
+        layer_b=layer_b,
+        offset_a_nm=offset_a_nm,
+        offset_b_nm=offset_b_nm,
+        objective=objective,
+    )
+
+    # Preflight the perturbation work across all candidates before solving.
+    resolved = _preflight_uncertainty_indices(
+        request.wavelength_nm,
+        _validated_indexed_layers(request.to_sweep_layers()),
+    )
+    channels = 2 if request.polarization == "both" else 1
+    perturbations_per_sweep = (
+        sum(
+            2
+            * sum(
+                1
+                for item in wavelength_index.layers
+                if item.uncertainty is not None and item.uncertainty > 0.0
+            )
+            for wavelength_index in resolved
+        )
+        * len(request.angle_deg)
+        * channels
+    )
+    candidate_count = len(ranking.candidates) + 1
+    total_perturbation_cases = perturbations_per_sweep * candidate_count
+    if total_perturbation_cases > MAX_ROBUST_UNCERTAINTY_CASES:
+        raise OpticalValidationError(
+            f"The robust screen would require {total_perturbation_cases} perturbation "
+            f"solves; the limit is {MAX_ROBUST_UNCERTAINTY_CASES}."
+        )
+
+    screenings: list[RobustThicknessCandidateScreening] = []
+    for candidate in ranking.candidates:
+        thickness_a = candidate.thickness_a_nm
+        thickness_b = candidate.thickness_b_nm
+        if candidate.offset_a_nm == 0.0 and candidate.offset_b_nm == 0.0:
+            uncertainty_result = _run_indexed_sweep_uncertainty(request)
+        else:
+            modified_layers = list(request.layers)
+            modified_layers[ranking.layer_a] = replace(
+                modified_layers[ranking.layer_a],
+                thickness_nm=thickness_a,
+            )
+            modified_layers[ranking.layer_b] = replace(
+                modified_layers[ranking.layer_b],
+                thickness_nm=thickness_b,
+            )
+            uncertainty_result = _run_indexed_sweep_uncertainty(
+                replace(request, layers=tuple(modified_layers))
+            )
+        nominal_mean, nominal_max, upper_mean, upper_peak, worst_upper = _score_uncertainty_rows(
+            uncertainty_result.rows
+        )
+        failed: list[ScreeningCriterion] = []
+        if upper_mean > validated_mean_limit:
+            failed.append("mean-r")
+        if upper_peak > validated_peak_limit:
+            failed.append("peak-r")
+        failed_criteria = tuple(failed)
+        screenings.append(
+            RobustThicknessCandidateScreening(
+                ordinal=candidate.ordinal,
+                axis_a_ordinal=candidate.axis_a_ordinal,
+                axis_b_ordinal=candidate.axis_b_ordinal,
+                offset_a_nm=candidate.offset_a_nm,
+                offset_b_nm=candidate.offset_b_nm,
+                thickness_a_nm=thickness_a,
+                thickness_b_nm=thickness_b,
+                sample_count=len(uncertainty_result.rows),
+                mean_reflectance=nominal_mean,
+                max_reflectance=nominal_max,
+                mean_upper_reflectance=upper_mean,
+                peak_upper_reflectance=upper_peak,
+                mean_headroom=validated_mean_limit - upper_mean,
+                peak_headroom=validated_peak_limit - upper_peak,
+                failed_criteria=failed_criteria,
+                qualifies=not failed_criteria,
+                worst_upper_case=worst_upper,
+            )
+        )
+
+    qualifying = [screening for screening in screenings if screening.qualifies]
+    qualifying_ordinals = tuple(screening.ordinal for screening in qualifying)
+    if qualifying:
+        scores = [
+            screening.mean_upper_reflectance
+            if ranking.objective == "mean-r"
+            else screening.peak_upper_reflectance
+            for screening in qualifying
+        ]
+        minimum_score, tied_indices, selected_index = _select_global_minimum(scores)
+        tied_ordinals = tuple(qualifying[index].ordinal for index in tied_indices)
+        selected_ordinal: int | None = qualifying[selected_index].ordinal
+    else:
+        minimum_score = None
+        tied_ordinals = ()
+        selected_ordinal = None
+
+    return RobustThicknessGridScreening(
+        layer_a=ranking.layer_a,
+        layer_b=ranking.layer_b,
+        nominal_thickness_a_nm=ranking.nominal_thickness_a_nm,
+        nominal_thickness_b_nm=ranking.nominal_thickness_b_nm,
+        offset_a_nm=ranking.offset_a_nm,
+        offset_b_nm=ranking.offset_b_nm,
+        objective=ranking.objective,
+        mean_r_limit=validated_mean_limit,
+        peak_r_limit=validated_peak_limit,
+        tie_tolerance=TIE_ABSOLUTE_TOLERANCE,
+        perturbation_case_count=total_perturbation_cases,
+        nominal=ranking.nominal,
+        candidates=tuple(screenings),
+        qualifying_ordinals=qualifying_ordinals,
+        minimum_qualifying_score=minimum_score,
+        tied_ordinals=tied_ordinals,
+        selected_ordinal=selected_ordinal,
     )

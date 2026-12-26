@@ -20,6 +20,7 @@ from photon.ranking import (
     rank_scenario_candidates,
     rank_thickness_candidates,
     rank_thickness_grid,
+    robust_screen_thickness_grid,
     screen_thickness_grid,
 )
 from photon.sensitivity import thickness_sensitivity
@@ -28,6 +29,58 @@ CLI_SCHEMA_VERSION = "1.0"
 EXIT_OK = 0
 EXIT_NO_QUALIFYING_DESIGN = 1
 EXIT_INVALID_INPUT = 2
+
+
+def _add_grid_screen_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "path",
+        metavar="FILE",
+        help="indexed-sweep JSON file",
+    )
+    parser.add_argument(
+        "--layer-a",
+        required=True,
+        metavar="N",
+        help="zero-based index of the first varied layer",
+    )
+    parser.add_argument(
+        "--offset-a-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help="ordered offsets in nanometres for the first layer",
+    )
+    parser.add_argument(
+        "--layer-b",
+        required=True,
+        metavar="N",
+        help="zero-based index of the second varied layer",
+    )
+    parser.add_argument(
+        "--offset-b-nm",
+        nargs="+",
+        required=True,
+        metavar="NM",
+        help="ordered offsets in nanometres for the second layer",
+    )
+    parser.add_argument(
+        "--objective",
+        required=True,
+        metavar="OBJECTIVE",
+        help="qualifying selection objective: mean-r or max-r",
+    )
+    parser.add_argument(
+        "--mean-r-limit",
+        required=True,
+        metavar="FRACTION",
+        help="required user-defined mean reflectance ceiling in [0, 1]",
+    )
+    parser.add_argument(
+        "--peak-r-limit",
+        required=True,
+        metavar="FRACTION",
+        help="required user-defined peak reflectance ceiling in [0, 1]",
+    )
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -243,55 +296,12 @@ def _parser() -> argparse.ArgumentParser:
         "screen-grid",
         help="screen a joint two-film thickness grid against reflectance ceilings",
     )
-    screen_parser.add_argument(
-        "path",
-        metavar="FILE",
-        help="indexed-sweep JSON file",
+    _add_grid_screen_args(screen_parser)
+    robust_screen_parser = commands.add_parser(
+        "robust-screen-grid",
+        help="screen a joint grid against ceilings on upper-bound reflectance",
     )
-    screen_parser.add_argument(
-        "--layer-a",
-        required=True,
-        metavar="N",
-        help="zero-based index of the first varied layer",
-    )
-    screen_parser.add_argument(
-        "--offset-a-nm",
-        nargs="+",
-        required=True,
-        metavar="NM",
-        help="ordered offsets in nanometres for the first layer",
-    )
-    screen_parser.add_argument(
-        "--layer-b",
-        required=True,
-        metavar="N",
-        help="zero-based index of the second varied layer",
-    )
-    screen_parser.add_argument(
-        "--offset-b-nm",
-        nargs="+",
-        required=True,
-        metavar="NM",
-        help="ordered offsets in nanometres for the second layer",
-    )
-    screen_parser.add_argument(
-        "--objective",
-        required=True,
-        metavar="OBJECTIVE",
-        help="qualifying selection objective: mean-r or max-r",
-    )
-    screen_parser.add_argument(
-        "--mean-r-limit",
-        required=True,
-        metavar="FRACTION",
-        help="required user-defined mean reflectance ceiling in [0, 1]",
-    )
-    screen_parser.add_argument(
-        "--peak-r-limit",
-        required=True,
-        metavar="FRACTION",
-        help="required user-defined peak reflectance ceiling in [0, 1]",
-    )
+    _add_grid_screen_args(robust_screen_parser)
     comparison_parser = commands.add_parser(
         "compare-sampling",
         help="compare screening on original and nested refined sampling grids",
@@ -410,6 +420,52 @@ def _error(command: str | None, exc: Exception) -> dict[str, object]:
     }
 
 
+def _material_summary(material: OpticalMaterial) -> dict[str, object]:
+    lower, upper = material.valid_range
+    return {
+        "material_id": material.material_id,
+        "version_id": material.version_id,
+        "display_name": material.display_name,
+        "wavelength_unit": material.wavelength_unit,
+        "classification": material.classification.value,
+        "sample_count": len(material.table.indices),
+        "valid_range": [lower, upper],
+        "source_ids": list(material.source_ids),
+        "source_url": material.source_url,
+        "doi": material.doi,
+        "temperature_k": material.temperature_k,
+        "conditions": dict(material.conditions),
+        "uncertainty_metadata": dict(material.uncertainty_metadata),
+    }
+
+
+def _run_material_inspect(path: str, wavelength: str | None, unit: str | None) -> int:
+    material = load_material_file(path)
+    payload = _success("material-inspect")
+    payload.update(_material_summary(material))
+    if wavelength is not None:
+        query = _parse_float_token(wavelength, "wavelength")
+        selected = unit if unit is not None else material.wavelength_unit
+        value = material.index_at(query, unit=selected)
+        payload["query"] = {
+            "wavelength": query,
+            "unit": selected,
+            "wavelength_nm": value.wavelength_nm,
+            "refractive_index": float(value),
+            "interpolated": value.is_interpolated,
+        }
+    _emit(payload)
+    return EXIT_OK
+
+
+def _run_material_validate(path: str) -> int:
+    material = load_material_file(path)
+    payload = _success("material-validate")
+    payload.update({"valid": True, **_material_summary(material)})
+    _emit(payload)
+    return EXIT_OK
+
+
 def _run_validate(path: str) -> int:
     stack = load_stack_file(path)
     payload = _success("validate")
@@ -486,52 +542,6 @@ def _parse_layers(
             )
         )
     return tuple(parsed)
-
-
-def _material_summary(material: OpticalMaterial) -> dict[str, object]:
-    lower, upper = material.valid_range
-    return {
-        "material_id": material.material_id,
-        "version_id": material.version_id,
-        "display_name": material.display_name,
-        "wavelength_unit": material.wavelength_unit,
-        "classification": material.classification.value,
-        "sample_count": len(material.table.indices),
-        "valid_range": [lower, upper],
-        "source_ids": list(material.source_ids),
-        "source_url": material.source_url,
-        "doi": material.doi,
-        "temperature_k": material.temperature_k,
-        "conditions": dict(material.conditions),
-        "uncertainty_metadata": dict(material.uncertainty_metadata),
-    }
-
-
-def _run_material_inspect(path: str, wavelength: str | None, unit: str | None) -> int:
-    material = load_material_file(path)
-    payload = _success("material-inspect")
-    payload.update(_material_summary(material))
-    if wavelength is not None:
-        query = _parse_float_token(wavelength, "wavelength")
-        selected = unit if unit is not None else material.wavelength_unit
-        value = material.index_at(query, unit=selected)
-        payload["query"] = {
-            "wavelength": query,
-            "unit": selected,
-            "wavelength_nm": value.wavelength_nm,
-            "refractive_index": float(value),
-            "interpolated": value.is_interpolated,
-        }
-    _emit(payload)
-    return EXIT_OK
-
-
-def _run_material_validate(path: str) -> int:
-    material = load_material_file(path)
-    payload = _success("material-validate")
-    payload.update({"valid": True, **_material_summary(material)})
-    _emit(payload)
-    return EXIT_OK
 
 
 def _run_sweep(
@@ -687,6 +697,39 @@ def _run_screen_grid(
     return EXIT_OK if result.qualifying_count else EXIT_NO_QUALIFYING_DESIGN
 
 
+def _run_robust_screen_grid(
+    path: str,
+    layer_a_token: str,
+    offset_a_tokens: Sequence[str],
+    layer_b_token: str,
+    offset_b_tokens: Sequence[str],
+    objective: str,
+    mean_r_limit_token: str,
+    peak_r_limit_token: str,
+) -> int:
+    request = load_indexed_sweep_file(path)
+    layer_a = _parse_layer_index_token(layer_a_token)
+    layer_b = _parse_layer_index_token(layer_b_token)
+    offsets_a = _parse_float_tokens(offset_a_tokens, "offset_a_nm")
+    offsets_b = _parse_float_tokens(offset_b_tokens, "offset_b_nm")
+    mean_r_limit = _parse_float_token(mean_r_limit_token, "mean_r_limit")
+    peak_r_limit = _parse_float_token(peak_r_limit_token, "peak_r_limit")
+    result = robust_screen_thickness_grid(
+        request,
+        layer_a=layer_a,
+        layer_b=layer_b,
+        offset_a_nm=offsets_a,
+        offset_b_nm=offsets_b,
+        objective=objective,
+        mean_r_limit=mean_r_limit,
+        peak_r_limit=peak_r_limit,
+    )
+    payload = _success("robust-screen-grid")
+    payload.update(result.to_dict())
+    _emit(payload)
+    return EXIT_OK if result.qualifying_ordinals else EXIT_NO_QUALIFYING_DESIGN
+
+
 def _run_compare_sampling(
     path: str,
     layer_a_token: str,
@@ -774,6 +817,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
         if args.command == "screen-grid":
             return _run_screen_grid(
+                args.path,
+                args.layer_a,
+                args.offset_a_nm,
+                args.layer_b,
+                args.offset_b_nm,
+                args.objective,
+                args.mean_r_limit,
+                args.peak_r_limit,
+            )
+        if args.command == "robust-screen-grid":
+            return _run_robust_screen_grid(
                 args.path,
                 args.layer_a,
                 args.offset_a_nm,

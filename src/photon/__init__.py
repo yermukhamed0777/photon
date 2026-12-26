@@ -22,10 +22,17 @@ from photon.energy.luminance import (
 from photon.materials.refractive_index import RefractiveIndexTable, RefractiveIndexValue
 from photon.materials.registry import MaterialRegistry
 from photon.materials.schema import MaterialProperty, MaterialRecord
+from photon.optics.indexed_sweep import (
+    IndexedThinFilmUncertaintyResult,
+    IndexedThinFilmUncertaintyRow,
+    sweep_indexed_thinfilm_uncertainty,
+)
 from photon.optics.spectral import OutOfRangeBehavior, SpectralTransmission
 from photon.ranking import (
     NominalScore,
     RankingObjective,
+    RobustThicknessCandidateScreening,
+    RobustThicknessGridScreening,
     ScenarioCandidateScore,
     ScenarioRanking,
     ScenarioScore,
@@ -41,6 +48,7 @@ from photon.ranking import (
     rank_scenario_candidates,
     rank_thickness_candidates,
     rank_thickness_grid,
+    robust_screen_thickness_grid,
     screen_thickness_grid,
 )
 from photon.sensitivity import (
@@ -64,6 +72,10 @@ __all__ = [
     "RankingObjective",
     "RefractiveIndexTable",
     "RefractiveIndexValue",
+    "RobustThicknessCandidateScreening",
+    "RobustThicknessGridScreening",
+    "IndexedThinFilmUncertaintyResult",
+    "IndexedThinFilmUncertaintyRow",
     "SensitivityRow",
     "SensitivityStudy",
     "ScenarioCandidateScore",
@@ -90,7 +102,9 @@ __all__ = [
     "rank_scenario_candidates",
     "rank_thickness_grid",
     "rank_thickness_candidates",
+    "robust_screen_thickness_grid",
     "screen_thickness_grid",
+    "sweep_indexed_thinfilm_uncertainty",
     "compare_grid_sampling",
     "thickness_sensitivity",
 ]

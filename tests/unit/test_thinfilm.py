@@ -8,7 +8,7 @@ import pytest
 
 from photon.core.exceptions import OpticalValidationError
 from photon.optics import thinfilm_interference
-from photon.optics.thinfilm import ROUNDOFF_TOLERANCE
+from photon.optics.thinfilm import MAX_OPTICAL_PHASE_RAD, ROUNDOFF_TOLERANCE
 
 DESIGN_WAVELENGTH_NM = 550.0
 N_FILM = math.sqrt(1.5)
@@ -437,3 +437,39 @@ def test_unsupported_arithmetic_ranges_raise_without_warnings(
         warnings.simplefilter("error")
         with pytest.raises(OpticalValidationError):
             thinfilm_interference(DESIGN_WAVELENGTH_NM, layers)
+
+
+MAX_SUPPORTED_THICKNESS_NM = 0.99 * float(2**33) * DESIGN_WAVELENGTH_NM / (2.0 * math.pi * 1.5)
+
+
+def test_phase_bound_is_two_to_the_thirty_third_radians() -> None:
+    assert float(2**33) == MAX_OPTICAL_PHASE_RAD
+
+
+@pytest.mark.parametrize(
+    "layers",
+    [
+        [(1.5, 1e12)],
+        [(1.5, 1e15)],
+        [(1.5, 1e20)],
+        [(4.0, 1e14)],
+    ],
+)
+def test_rejects_optical_phase_beyond_binary64_resolution(
+    layers: list[tuple[float, float]],
+) -> None:
+    with pytest.raises(OpticalValidationError, match="exceeds the supported bound"):
+        thinfilm_interference(DESIGN_WAVELENGTH_NM, layers)
+
+
+def test_rejects_collapsed_phase_at_short_wavelength() -> None:
+    with pytest.raises(OpticalValidationError, match="exceeds the supported bound"):
+        thinfilm_interference(1.0e-6, [(1.5, 1.0e3)])
+
+
+def test_accepts_phase_just_inside_the_bound() -> None:
+    reflectance, transmittance = thinfilm_interference(
+        DESIGN_WAVELENGTH_NM,
+        [(1.5, MAX_SUPPORTED_THICKNESS_NM)],
+    )
+    assert abs(reflectance + transmittance - 1.0) <= ROUNDOFF_TOLERANCE

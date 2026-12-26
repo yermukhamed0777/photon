@@ -16,6 +16,7 @@ from photon.core.exceptions import OpticalValidationError
 from photon.optics.thinfilm import (
     ROUNDOFF_TOLERANCE,
     _is_finite_complex,
+    _require_bounded_phase,
     _validated_layers,
 )
 from photon.validation.checks import require_finite, validate_positive
@@ -135,12 +136,7 @@ def thinfilm_oblique(
         c_j = _propagation_cosine(q, n_j, label)
         y_j = _admittance(n_j, c_j, polarization, label)
         phase = 2.0 * math.pi * n_j * d_j * c_j / wavelength
-        if not math.isfinite(phase):
-            raise OpticalValidationError(
-                f"{label} produces a non-finite optical phase; the thickness, "
-                "index, and propagation angle are outside the supported "
-                "numerical range."
-            )
+        _require_bounded_phase(phase, label)
         try:
             cos_phase = math.cos(phase)
             sin_phase = math.sin(phase)

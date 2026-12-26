@@ -45,11 +45,63 @@ import numpy as np
 from photon.core.exceptions import OpticalValidationError
 from photon.validation.checks import require_finite, validate_positive
 
-__all__ = ["ROUNDOFF_TOLERANCE", "thinfilm_interference"]
+__all__ = [
+    "MAX_OPTICAL_PHASE_RAD",
+    "ROUNDOFF_TOLERANCE",
+    "thinfilm_interference",
+]
 
 #: Absolute tolerance for the lossless conservation check and for accepting
 #: tiny binary64 excursions before clipping returned powers to [0, 1].
 ROUNDOFF_TOLERANCE = 1.0e-9
+
+#: Largest optical phase, in radians, admitted by the solvers.
+#:
+#: This is a physical-domain guard, not an accuracy certificate. IEEE 754
+#: binary64 spacing at magnitude ``2**33`` rad is ``2**33 / 2**52 = 2**-19`` rad
+#: (~1.9e-6 rad); at ``2**53`` rad the spacing is 2 rad and the stored phase
+#: carries no fractional turn. ``math.sin``/``math.cos`` evaluate the stored
+#: phase accurately (<= 1 ulp here), but forming ``2*pi*n*d/lambda`` in binary64
+#: leaves up to ~1e-6 rad of phase rounding near the bound, which moves reflectance
+#: by ~1e-7 to 2e-6 for the tested single-layer stacks. The 1e-9 lossless conservation
+#: tolerance is algebraic and cannot detect that. The bound is on the phase
+#: itself rather than on ``n * d / lambda`` so that it applies unchanged to
+#: normal and oblique incidence, where the phase also carries ``cos(theta_j)``.
+#: At 550 nm and ``n = 1.5`` it is about ``5.06e11`` nm (506 m of film), far
+#: beyond any physical interference stack.
+MAX_OPTICAL_PHASE_RAD = float(2**33)
+
+
+def _require_bounded_phase(phase: float, label: str) -> float:
+    """Return ``phase`` if its binary64 representation stays in the documented domain.
+
+    Raises:
+        OpticalValidationError: if ``phase`` is non-finite or exceeds
+            :data:`MAX_OPTICAL_PHASE_RAD`.
+
+    The lossless ``R + T == 1`` identity is algebraic in the characteristic
+    matrix, so it cannot detect phase-formation error. Rejecting the phase here
+    is the only way to keep the returned reflectance inside the documented
+    physical domain.
+    """
+    if not math.isfinite(phase):
+        raise OpticalValidationError(
+            f"{label} produces a non-finite optical phase; the thickness, "
+            "refractive-index, and wavelength combination is outside the "
+            "supported numerical range."
+        )
+    if abs(phase) > MAX_OPTICAL_PHASE_RAD:
+        raise OpticalValidationError(
+            f"{label} optical phase {abs(phase):.6g} rad exceeds the supported "
+            f"bound of {MAX_OPTICAL_PHASE_RAD:.6g} rad; at this magnitude the "
+            "binary64 spacing of the phase is at least 2**-19 rad and grows "
+            "with the exponent, so the stored phase no longer represents the "
+            "optical path and the reflectance and transmittance would not be a "
+            "physical prediction that the lossless conservation identity can "
+            "detect. Reduce the thickness, the index, or the wavelength range "
+            "of the stack."
+        )
+    return phase
 
 
 def _validated_layers(layers: object) -> tuple[tuple[float, float], ...]:
@@ -146,12 +198,7 @@ def thinfilm_interference(
 
     for index, (n_j, d_j) in enumerate(validated_layers):
         phase = 2.0 * math.pi * n_j * d_j / wavelength
-        if not math.isfinite(phase):
-            raise OpticalValidationError(
-                f"layers[{index}] produces a non-finite optical phase; "
-                "the thickness and refractive-index combination is outside the "
-                "supported numerical range."
-            )
+        _require_bounded_phase(phase, f"layers[{index}]")
         try:
             cos_phase = math.cos(phase)
             sin_phase = math.sin(phase)
