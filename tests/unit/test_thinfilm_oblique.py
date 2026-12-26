@@ -458,3 +458,29 @@ def test_rejects_invalid_medium_indices_oblique(
             polarization="s",
             **kwargs,  # type: ignore[arg-type]
         )
+
+
+@pytest.mark.parametrize("polarization", ["s", "p"])
+@pytest.mark.parametrize("angle_deg", [0.0, 30.0, 75.0])
+def test_rejects_optical_phase_beyond_binary64_resolution_oblique(
+    polarization: str,
+    angle_deg: float,
+) -> None:
+    with pytest.raises(OpticalValidationError, match="exceeds the supported bound"):
+        thinfilm_oblique(
+            DESIGN_WAVELENGTH_NM,
+            [(N_FILM, 1.0e20)],
+            angle_deg=angle_deg,
+            polarization=polarization,
+        )
+
+
+def test_accepts_phase_just_inside_the_bound_oblique() -> None:
+    inside_nm = 0.99 * float(2**33) * DESIGN_WAVELENGTH_NM / (2.0 * math.pi * N_FILM)
+    reflectance, transmittance = thinfilm_oblique(
+        DESIGN_WAVELENGTH_NM,
+        [(N_FILM, inside_nm)],
+        angle_deg=0.0,
+        polarization="s",
+    )
+    assert abs(reflectance + transmittance - 1.0) <= ROUNDOFF_TOLERANCE

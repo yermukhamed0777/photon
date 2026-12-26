@@ -24,7 +24,7 @@ from photon.optics.sweep import (
     ThinFilmSweepRow,
     sweep_thinfilm,
 )
-from photon.optics.thinfilm import thinfilm_interference
+from photon.optics.thinfilm import MAX_OPTICAL_PHASE_RAD, thinfilm_interference
 
 __all__ = [
     "OutOfRangeBehavior",
@@ -32,6 +32,7 @@ __all__ = [
     "IndexedThinFilmSweepResult",
     "IndexedThinFilmSweepRow",
     "MAX_LAYERS",
+    "MAX_OPTICAL_PHASE_RAD",
     "MAX_ROWS",
     "SCALAR_MODEL_ASSUMPTIONS",
     "SCALAR_MODEL_ID",
