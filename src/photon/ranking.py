@@ -1587,7 +1587,7 @@ def robust_screen_thickness_grid(
         * len(request.angle_deg)
         * channels
     )
-    candidate_count = len(ranking.candidates) + 1
+    candidate_count = len(ranking.candidates)
     total_perturbation_cases = perturbations_per_sweep * candidate_count
     if total_perturbation_cases > MAX_ROBUST_UNCERTAINTY_CASES:
         raise OpticalValidationError(
