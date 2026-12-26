@@ -39,12 +39,19 @@ def _validated_provenance(provenance: object) -> Provenance:
 
 
 class RefractiveIndexValue(float):
-    """Read-only float-compatible index value with sample/interpolation status."""
+    """Read-only float-compatible index value with sample/interpolation status.
 
-    __slots__ = ("wavelength_nm", "_is_interpolated")
+    ``uncertainty`` is the absolute uncertainty on the refractive index in the
+    same units as the index (dimensionless). It is ``None`` when no uncertainty
+    is available for this sample or interpolated estimate; missing uncertainty
+    is never fabricated or inferred.
+    """
+
+    __slots__ = ("wavelength_nm", "_is_interpolated", "_uncertainty")
 
     wavelength_nm: float
     _is_interpolated: bool
+    _uncertainty: float | None
 
     def __new__(
         cls,
@@ -52,10 +59,12 @@ class RefractiveIndexValue(float):
         *,
         wavelength_nm: float,
         is_interpolated: bool,
+        uncertainty: float | None = None,
     ) -> RefractiveIndexValue:
         instance = super().__new__(cls, value)
         object.__setattr__(instance, "wavelength_nm", wavelength_nm)
         object.__setattr__(instance, "_is_interpolated", bool(is_interpolated))
+        object.__setattr__(instance, "_uncertainty", uncertainty)
         return instance
 
     @property
@@ -70,6 +79,11 @@ class RefractiveIndexValue(float):
     def is_sample(self) -> bool:
         return not self._is_interpolated
 
+    @property
+    def uncertainty(self) -> float | None:
+        """Absolute uncertainty on the index, or ``None`` when unavailable."""
+        return self._uncertainty
+
     def __setattr__(self, name: str, value: object) -> None:
         raise AttributeError("RefractiveIndexValue is immutable.")
 
@@ -83,8 +97,14 @@ class RefractiveIndexTable:
 
     ``uncertainties=None`` means no uncertainty data were supplied. When a
     sequence is supplied, each entry is either ``None`` (missing) or a finite
-    non-negative absolute uncertainty. Uncertainties are retained as metadata and
-    are not propagated by interpolation.
+    non-negative absolute uncertainty. At a sample knot, the returned
+    :class:`RefractiveIndexValue` carries that knot's uncertainty. For an
+    interpolated estimate, the returned uncertainty is the deterministic linear
+    bracket combination ``u_left + (u_right - u_left) * fraction`` when both
+    bracketing uncertainties are present, and ``None`` otherwise (missing is
+    never fabricated). This per-index uncertainty does not by itself propagate
+    through optical models; see ``photon.optics.indexed_sweep`` for the separate,
+    explicitly-labeled propagation mode.
     """
 
     wavelengths_nm: tuple[float, ...]
@@ -156,7 +176,14 @@ class RefractiveIndexTable:
         return (self.wavelengths_nm[0], self.wavelengths_nm[-1])
 
     def value_at(self, wavelength_nm: float) -> RefractiveIndexValue:
-        """Return an exact sample or a linear estimate strictly inside the range."""
+        """Return an exact sample or a linear estimate strictly inside the range.
+
+        The returned value carries the sample's uncertainty at a knot, or the
+        deterministic linear bracket combination of the two bracketing
+        uncertainties for an interpolated estimate. If either bracket
+        uncertainty is missing (or ``uncertainties`` is ``None``), the returned
+        uncertainty is ``None``.
+        """
         query = validate_positive(wavelength_nm, "wavelength_nm")
         lower, upper = self.range_nm
         if query < lower or query > upper:
@@ -165,12 +192,15 @@ class RefractiveIndexTable:
                 f"[{lower:g}, {upper:g}] nm; extrapolation is not performed."
             )
 
+        uncertainties = self.uncertainties
         position = bisect.bisect_left(self.wavelengths_nm, query)
         if position < len(self.wavelengths_nm) and self.wavelengths_nm[position] == query:
+            knot_uncertainty = None if uncertainties is None else uncertainties[position]
             return RefractiveIndexValue(
                 self.indices[position],
                 wavelength_nm=query,
                 is_interpolated=False,
+                uncertainty=knot_uncertainty,
             )
 
         left = position - 1
@@ -179,10 +209,17 @@ class RefractiveIndexTable:
         w_right = self.wavelengths_nm[right]
         fraction = (query - w_left) / (w_right - w_left)
         value = self.indices[left] + (self.indices[right] - self.indices[left]) * fraction
+        uncertainty: float | None = None
+        if uncertainties is not None:
+            u_left = uncertainties[left]
+            u_right = uncertainties[right]
+            if u_left is not None and u_right is not None:
+                uncertainty = u_left + (u_right - u_left) * fraction
         return RefractiveIndexValue(
             value,
             wavelength_nm=query,
             is_interpolated=True,
+            uncertainty=uncertainty,
         )
 
     def to_dict(self) -> dict[str, object]:

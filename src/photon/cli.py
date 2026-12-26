@@ -12,6 +12,8 @@ from photon._version import __version__
 from photon.core.exceptions import PhotonError
 from photon.io.indexed_sweep import load_indexed_sweep_file
 from photon.io.json_io import load_stack_file
+from photon.io.material_record import load_material_file
+from photon.materials import OpticalMaterial
 from photon.optics import sweep_thinfilm
 from photon.ranking import (
     compare_grid_sampling,
@@ -357,6 +359,28 @@ def _parser() -> argparse.ArgumentParser:
         metavar="DEG",
         help="explicit refined angle axis retaining original endpoints",
     )
+    material_inspect_parser = commands.add_parser(
+        "material-inspect",
+        help="inspect an optical-material JSON record",
+    )
+    material_inspect_parser.add_argument("path", metavar="FILE", help="optical-material JSON file")
+    material_inspect_parser.add_argument(
+        "--wavelength",
+        metavar="VALUE",
+        default=None,
+        help="query wavelength in the record's declared unit (or --unit)",
+    )
+    material_inspect_parser.add_argument(
+        "--unit",
+        choices=("nm", "um"),
+        default=None,
+        help="explicit wavelength unit for the query",
+    )
+    material_validate_parser = commands.add_parser(
+        "material-validate",
+        help="validate an optical-material JSON record",
+    )
+    material_validate_parser.add_argument("path", metavar="FILE", help="optical-material JSON file")
     return parser
 
 
@@ -462,6 +486,52 @@ def _parse_layers(
             )
         )
     return tuple(parsed)
+
+
+def _material_summary(material: OpticalMaterial) -> dict[str, object]:
+    lower, upper = material.valid_range
+    return {
+        "material_id": material.material_id,
+        "version_id": material.version_id,
+        "display_name": material.display_name,
+        "wavelength_unit": material.wavelength_unit,
+        "classification": material.classification.value,
+        "sample_count": len(material.table.indices),
+        "valid_range": [lower, upper],
+        "source_ids": list(material.source_ids),
+        "source_url": material.source_url,
+        "doi": material.doi,
+        "temperature_k": material.temperature_k,
+        "conditions": dict(material.conditions),
+        "uncertainty_metadata": dict(material.uncertainty_metadata),
+    }
+
+
+def _run_material_inspect(path: str, wavelength: str | None, unit: str | None) -> int:
+    material = load_material_file(path)
+    payload = _success("material-inspect")
+    payload.update(_material_summary(material))
+    if wavelength is not None:
+        query = _parse_float_token(wavelength, "wavelength")
+        selected = unit if unit is not None else material.wavelength_unit
+        value = material.index_at(query, unit=selected)
+        payload["query"] = {
+            "wavelength": query,
+            "unit": selected,
+            "wavelength_nm": value.wavelength_nm,
+            "refractive_index": float(value),
+            "interpolated": value.is_interpolated,
+        }
+    _emit(payload)
+    return EXIT_OK
+
+
+def _run_material_validate(path: str) -> int:
+    material = load_material_file(path)
+    payload = _success("material-validate")
+    payload.update({"valid": True, **_material_summary(material)})
+    _emit(payload)
+    return EXIT_OK
 
 
 def _run_sweep(
@@ -733,6 +803,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 args.offset_nm,
                 args.objective,
             )
+        if args.command == "material-inspect":
+            return _run_material_inspect(args.path, args.wavelength, args.unit)
+        if args.command == "material-validate":
+            return _run_material_validate(args.path)
     except (PhotonError, OSError, UnicodeError, ValueError, OverflowError) as exc:
         _emit(_error(getattr(args, "command", None), exc), stream=sys.stderr)
         return EXIT_INVALID_INPUT

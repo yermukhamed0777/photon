@@ -508,3 +508,19 @@ def test_nonfinite_float_literal_is_rejected_by_parser() -> None:
     text = base.replace('"transmittance": 0.5', '"transmittance": 1e999')
     with pytest.raises(SerializationError, match="Non-finite JSON number"):
         stack_from_json(text)
+
+
+def test_non_finite_number_error_message_is_bounded() -> None:
+    token = "1e" + "9" * 99_998
+    with pytest.raises(SerializationError) as excinfo:
+        stack_from_json(f'{{"a": {token}}}')
+    message = str(excinfo.value)
+    assert len(message) <= 256
+    assert "100000 characters total" in message
+
+
+def test_oversized_integer_token_message_is_bounded() -> None:
+    token = "9" * 100_000
+    with pytest.raises(SerializationError) as excinfo:
+        stack_from_json(f'{{"a": {token}}}')
+    assert len(str(excinfo.value)) <= 256

@@ -25,8 +25,20 @@ from photon.io.json_io import (
     stack_to_dict,
     stack_to_json,
 )
+from photon.io.material_record import (
+    MATERIAL_KIND,
+    load_material_file,
+    material_from_dict,
+    material_from_json,
+    material_to_dict,
+    material_to_json,
+    save_material_file,
+)
+from photon.io.material_record import SCHEMA_VERSION as MATERIAL_SCHEMA_VERSION
 
 __all__ = [
+    "MATERIAL_KIND",
+    "MATERIAL_SCHEMA_VERSION",
     "EXPORTED_UNITS",
     "INDEXED_SWEEP_KIND",
     "INDEXED_SWEEP_SCHEMA_VERSION",
@@ -42,6 +54,12 @@ __all__ = [
     "layer_from_dict",
     "layer_to_dict",
     "load_stack_file",
+    "load_material_file",
+    "material_from_dict",
+    "material_from_json",
+    "material_to_dict",
+    "material_to_json",
+    "save_material_file",
     "load_indexed_sweep_file",
     "save_stack_file",
     "stack_from_dict",

@@ -323,9 +323,25 @@ def stack_to_json(stack: OpticalStack, *, indent: int | None = 2) -> str:
         raise SerializationError(f"Could not serialize stack: {exc}") from exc
 
 
+_MAX_ECHOED_TOKEN_CHARS = 32
+
+
+def _bounded_token_repr(token: str) -> str:
+    """Return a length-bounded repr of an untrusted JSON token.
+
+    Error messages are written to stderr by the CLI, and inputs may be up to
+    :data:`photon.io.material_record.DEFAULT_MAX_BYTES`, so echoing a token
+    verbatim would let a crafted number produce a multi-megabyte diagnostic.
+    """
+    if len(token) <= _MAX_ECHOED_TOKEN_CHARS:
+        return repr(token)
+    head = token[:_MAX_ECHOED_TOKEN_CHARS]
+    return f"{head!r}... ({len(token)} characters total)"
+
+
 def _reject_constant(token: str) -> NoReturn:
     raise SerializationError(
-        f"Non-standard JSON constant {token!r} is not allowed; "
+        f"Non-standard JSON constant {_bounded_token_repr(token)} is not allowed; "
         "only finite JSON numbers are accepted."
     )
 
@@ -335,11 +351,12 @@ def _finite_json_float(token: str) -> float:
         value = float(token)
     except (ValueError, OverflowError) as exc:
         raise SerializationError(
-            f"JSON number {token!r} cannot be represented as a finite float."
+            f"JSON number {_bounded_token_repr(token)} cannot be represented as a finite float."
         ) from exc
     if not math.isfinite(value):
         raise SerializationError(
-            f"Non-finite JSON number {token!r} is not allowed; only finite numbers are accepted."
+            f"Non-finite JSON number {_bounded_token_repr(token)} is not allowed; "
+            "only finite numbers are accepted."
         )
     return value
 
@@ -348,12 +365,12 @@ def _unique_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result: dict[str, object] = {}
     for key, value in pairs:
         if key in result:
-            raise SerializationError(f"Duplicate JSON object key: {key!r}.")
+            raise SerializationError(f"Duplicate JSON object key: {_bounded_token_repr(key)}.")
         result[key] = value
     return result
 
 
-def _strict_json_loads(text: str) -> object:
+def strict_json_loads(text: str) -> object:
     """Parse strict JSON while rejecting duplicate keys and non-finite numbers."""
     if not isinstance(text, str):
         raise SerializationError("JSON input must be a string.")
@@ -372,7 +389,7 @@ def _strict_json_loads(text: str) -> object:
 
 def stack_from_json(text: str) -> OpticalStack:
     """Parse a stack from JSON text, rejecting duplicate keys and non-finite numbers."""
-    return stack_from_dict(_strict_json_loads(text))
+    return stack_from_dict(strict_json_loads(text))
 
 
 def load_stack_file(path: str | Path) -> OpticalStack:
