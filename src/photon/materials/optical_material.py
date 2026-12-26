@@ -9,8 +9,9 @@ source identifier. Absorption and complex indices are out of scope.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass
+from decimal import Decimal
 
 from photon.core.exceptions import (
     MaterialValidationError,
@@ -41,12 +42,19 @@ def _validate_unit(unit: object, name: str = "wavelength_unit") -> str:
 
 def wavelength_to_nm(value: float, unit: str) -> float:
     """Convert an explicit wavelength unit to canonical nanometres."""
-    return validate_positive(value, "wavelength") * _UNIT_TO_NM[_validate_unit(unit, "unit")]
+    canonical_unit = _validate_unit(unit, "unit")
+    validated = validate_positive(value, "wavelength")
+    if canonical_unit == "nm":
+        return validated
+    return float(Decimal(str(validated)) * Decimal(1000))
 
 
 def wavelength_from_nm(value_nm: float, unit: str) -> float:
     """Convert canonical nanometres to the requested explicit unit."""
-    return value_nm / _UNIT_TO_NM[_validate_unit(unit, "unit")]
+    canonical_unit = _validate_unit(unit, "unit")
+    if canonical_unit == "nm":
+        return value_nm
+    return float(Decimal(str(value_nm)) / Decimal(1000))
 
 
 def _classification(value: object) -> ValueBasis:
@@ -156,8 +164,10 @@ class OpticalMaterial:
         )
         # The table stores canonical nanometres; explicit unit conversion happens
         # once here and is repeated on import by the JSON contract.
-        canonical_wavelengths = tuple(wavelength_to_nm(float(value), unit) for value in wavelengths)
+        if isinstance(wavelengths, (str, bytes, bytearray, Mapping, Set)):
+            raise MaterialValidationError("wavelengths must be an ordered sequence of numbers.")
         try:
+            canonical_wavelengths = tuple(wavelength_to_nm(value, unit) for value in wavelengths)
             table = RefractiveIndexTable(
                 canonical_wavelengths,
                 indices,

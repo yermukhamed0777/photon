@@ -9,11 +9,20 @@ from pathlib import Path
 from typing import Any
 
 from photon.core.exceptions import MaterialValidationError, SerializationError
-from photon.io.json_io import strict_json_loads
+from photon.io.json_io import _bounded_token_repr, strict_json_loads
 from photon.materials.optical_material import WAVELENGTH_UNITS, OpticalMaterial
 
 SCHEMA_VERSION = "1.0"
 MATERIAL_KIND = "photon.optical_material"
+_READ_CHUNK_BYTES = 65_536
+
+
+def _bounded_value(value: object) -> str:
+    if isinstance(value, str):
+        return _bounded_token_repr(value)
+    return _bounded_token_repr(repr(value))
+
+
 DEFAULT_MAX_BYTES = 16 * 1024 * 1024
 
 _MATERIAL_REQUIRED = (
@@ -230,13 +239,23 @@ def load_material_file(path: str | Path, *, max_bytes: int = DEFAULT_MAX_BYTES) 
         raise SerializationError("material file is not a readable regular file.")
     if file_path.stat().st_size > max_bytes:
         raise SerializationError("material file exceeds the size limit.")
+    chunks: list[bytes] = []
+    total = 0
+    with file_path.open("rb") as handle:
+        while True:
+            remaining = max_bytes - total
+            to_read = min(_READ_CHUNK_BYTES, remaining + 1)
+            chunk = handle.read(to_read)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > max_bytes:
+                raise SerializationError("material file exceeds the size limit.")
+            chunks.append(chunk)
     try:
-        with file_path.open("r", encoding="utf-8-sig") as handle:
-            text = handle.read(max_bytes + 1)
+        text = b"".join(chunks).decode("utf-8-sig")
     except UnicodeError as exc:
         raise SerializationError(f"Could not decode material file as UTF-8: {exc}") from exc
-    if len(text) > max_bytes:
-        raise SerializationError("material file exceeds the size limit.")
     return material_from_json(text)
 
 

@@ -22,7 +22,7 @@ from photon.io.material_record import (
     save_material_file,
     strict_loads,
 )
-from photon.materials import WAVELENGTH_UNITS, OpticalMaterial
+from photon.materials import WAVELENGTH_UNITS, OpticalMaterial, wavelength_to_nm
 
 
 def make_material(**overrides: Any) -> OpticalMaterial:
@@ -271,3 +271,80 @@ def test_oversized_integer_literal_is_rejected() -> None:
     document["material"]["wavelengths"] = [int("9" * 400)]
     with pytest.raises(SerializationError, match="outside the finite binary64 range"):
         material_from_dict(document)
+
+
+def test_micrometre_conversion_preserves_decimal_exact_knots() -> None:
+    assert wavelength_to_nm(0.56, "um") == 560.0
+    assert wavelength_to_nm(0.5876, "um") == 587.6
+    mat = OpticalMaterial(
+        material_id="um_exact",
+        version_id="1",
+        wavelength_unit="um",
+        wavelengths=(0.56, 0.5876),
+        indices=(1.50, 1.52),
+        classification=ValueBasis.PUBLISHED,
+        source_ids=("src-1",),
+    )
+    val = mat.index_at(560.0, unit="nm")
+    assert not val.is_interpolated
+    assert float(val) == 1.50
+
+
+def test_wavelength_validation_and_error_wrapping() -> None:
+    with pytest.raises(MaterialValidationError):
+        OpticalMaterial(
+            material_id="bad_container",
+            version_id="1",
+            wavelength_unit="nm",
+            wavelengths={400.0, 500.0},  # type: ignore[arg-type]
+            indices=(1.5, 1.6),
+            classification=ValueBasis.PUBLISHED,
+            source_ids=("src-1",),
+        )
+    with pytest.raises(MaterialValidationError):
+        OpticalMaterial(
+            material_id="bad_bool",
+            version_id="1",
+            wavelength_unit="nm",
+            wavelengths=(True, 500.0),  # type: ignore[arg-type]
+            indices=(1.5, 1.6),
+            classification=ValueBasis.PUBLISHED,
+            source_ids=("src-1",),
+        )
+    with pytest.raises(SerializationError):
+        material_from_dict(
+            {
+                "schema_version": SCHEMA_VERSION,
+                "kind": MATERIAL_KIND,
+                "material": {
+                    "material_id": "neg_wl",
+                    "version_id": "1",
+                    "wavelength_unit": "nm",
+                    "wavelengths": [-500.0, 600.0],
+                    "indices": [1.5, 1.6],
+                    "classification": "published",
+                    "source_ids": ["src-1"],
+                },
+            }
+        )
+
+
+def test_load_material_file_handles_huge_max_bytes_and_byte_limit(tmp_path: Path) -> None:
+    mat = OpticalMaterial(
+        material_id="byte_bound",
+        version_id="1",
+        wavelength_unit="nm",
+        wavelengths=(500.0, 600.0),
+        indices=(1.5, 1.6),
+        classification=ValueBasis.PUBLISHED,
+        source_ids=("src-1",),
+    )
+    p = tmp_path / "mat.json"
+    save_material_file(mat, p)
+    loaded = load_material_file(p, max_bytes=10**30)
+    assert loaded.material_id == "byte_bound"
+    # Multi-byte UTF-8 file larger in bytes than limit is rejected
+    mb_path = tmp_path / "mb.json"
+    mb_path.write_bytes(("\u00e9" * 50).encode("utf-8"))
+    with pytest.raises(SerializationError, match="size limit"):
+        load_material_file(mb_path, max_bytes=60)

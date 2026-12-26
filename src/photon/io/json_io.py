@@ -365,7 +365,7 @@ def _unique_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result: dict[str, object] = {}
     for key, value in pairs:
         if key in result:
-            raise SerializationError(f"Duplicate JSON object key: {key!r}.")
+            raise SerializationError(f"Duplicate JSON object key: {_bounded_token_repr(key)}.")
         result[key] = value
     return result
 
