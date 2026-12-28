@@ -104,7 +104,7 @@
 - Interpolation is piecewise linear strictly between adjacent knots. Exact knot
   values are returned as samples, interior values are marked as interpolated
   estimates, and requests outside the inclusive range raise instead of clipping
-  or extrapolating. Uncertainty is retained as metadata and is not propagated.
+  or extrapolating. Uncertainty is retained as metadata in base interpolation and propagated deterministically one-at-a-time in uncertainty-aware screening per [ADR 0020](decisions/0020-uncertainty-propagation.md). Per-layer thin-film optical phase is bounded by `MAX_OPTICAL_PHASE_RAD = 2**33` rad per [ADR 0021](decisions/0021-bounded-optical-phase.md).
 - `sweep_indexed_thinfilm` resolves film indices at each requested wavelength
   before solving and shares those values across angle rows. It uses the same
   lossless, nonmagnetic, real-index, propagating-wave s/p model, the same
