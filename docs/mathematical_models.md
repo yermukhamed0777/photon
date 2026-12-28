@@ -303,3 +303,8 @@ Library code returns binary64 values without rounding. JSON output stores those
 values. Documentation occasionally shows a shortened decimal; tests document
 the tolerance used for comparisons. Display rounding is a presentation choice
 and must not be used as an input to a scientific decision.
+
+## Design-decision cross-references
+
+- **Index-uncertainty propagation:** Deterministic one-at-a-time index-uncertainty propagation for indexed thin-film screening is specified in [ADR 0020](decisions/0020-uncertainty-propagation.md).
+- **Thin-film optical-phase domain bound:** Both thin-film solvers bound per-layer optical phase at `MAX_OPTICAL_PHASE_RAD = 2**33` rad to preserve binary64 phase resolution, as documented in [ADR 0021](decisions/0021-bounded-optical-phase.md).
